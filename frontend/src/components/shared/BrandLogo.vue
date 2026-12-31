@@ -1,6 +1,4 @@
 <script setup>
-import penguins from "../../assets/images/content/penguins.png";
-
 defineProps({
   size: { type: Number, required: true },
   alt: { type: String, default: "" },
@@ -8,12 +6,13 @@ defineProps({
 </script>
 
 <template>
-  <span class="logo" :style="{ width: `${size}px`, height: `${size}px`, borderRadius: `${size / 4}px` }">
-    <img :src="penguins" :alt="alt" />
+  <!-- El logo es negro y amarillo sin fondo: el recuadro blanco lo hace legible sobre cualquier color -->
+  <span class="logo" :style="{ width: `${size}px`, height: `${size}px`, borderRadius: `${size / 5}px` }">
+    <img src="/logo.png" :alt="alt" />
   </span>
 </template>
 
 <style scoped>
-.logo { display: flex; align-items: center; justify-content: center; flex: none; background: var(--color-secondary); }
-.logo img { width: 84%; object-fit: contain; }
+.logo { display: flex; align-items: center; justify-content: center; flex: none; background: #fff; }
+.logo img { width: 90%; height: 90%; object-fit: contain; }
 </style>

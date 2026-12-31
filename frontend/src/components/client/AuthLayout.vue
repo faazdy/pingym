@@ -17,7 +17,7 @@ defineProps({ title: { type: String, required: true } });
 
     <main class="auth__main">
       <div class="auth__panel">
-        <BrandLogo class="auth__logo" :size="96" alt="Pingüinos de Pingym" />
+        <BrandLogo class="auth__logo" :size="96" alt="Logo de Pingym" />
         <header>
           <h1 class="ui-title">{{ title }}</h1>
           <p class="auth__intro"><slot name="intro" /></p>
