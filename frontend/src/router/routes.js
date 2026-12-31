@@ -8,8 +8,13 @@ const routes = [
   { path: "/register", component: () => import("../pages/Register.vue"), meta: { guest: true } },
   {
     path: "/superadmin",
-    component: () => import("../pages/SuperAdminView.vue"),
     meta: { requiresAuth: true, superadminOnly: true },
+    children: [
+      { path: "", component: () => import("../pages/superadmin/OverviewView.vue") },
+      { path: "gyms", component: () => import("../pages/superadmin/GymsView.vue") },
+      { path: "users", component: () => import("../pages/superadmin/UsersView.vue") },
+      { path: "superadmins", component: () => import("../pages/superadmin/SuperadminsView.vue") },
+    ],
   },
   {
     path: "/dashboard",

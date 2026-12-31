@@ -9,6 +9,7 @@ const props = defineProps({
   width: { type: Number, default: 520 },
   submitLabel: { type: String, required: true },
   disabled: { type: Boolean, default: false },
+  danger: { type: Boolean, default: false },
   // Guarda y avisa a la pantalla. Si falla, el diálogo sigue abierto y muestra el motivo
   save: { type: Function, required: true },
 });
@@ -39,7 +40,7 @@ const submit = async () => {
         <!-- Acción secundaria a la izquierda, por ejemplo "Eliminar…" -->
         <slot name="extra" />
         <button type="button" class="ui-btn ui-btn--light ui-btn--small form__cancel" @click="emit('close')">Cancelar</button>
-        <button type="submit" class="ui-btn ui-btn--small" :disabled="saving || disabled">{{ submitLabel }}</button>
+        <button type="submit" class="ui-btn ui-btn--small" :class="{ 'ui-btn--danger': danger }" :disabled="saving || disabled">{{ submitLabel }}</button>
       </footer>
     </form>
   </AppDialog>

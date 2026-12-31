@@ -1,7 +1,7 @@
 <script setup>
 defineProps({
   label: { type: String, required: true },
-  tone: { type: String, default: "neutral" }, // ok | warn | info | neutral
+  tone: { type: String, default: "neutral" }, // ok | warn | info | neutral | dark | brand
   dot: { type: Boolean, default: true },
 });
 </script>
@@ -16,4 +16,6 @@ defineProps({
 .pill--ok { background: var(--color-ok-bg); color: var(--color-ok-text); }
 .pill--warn { background: var(--color-warn-bg); color: var(--color-warn-text); }
 .pill--info { background: var(--color-info-bg); color: var(--color-info-text); }
+.pill--dark { background: var(--color-text); color: #fff; }
+.pill--brand { background: var(--color-secondary); color: #111; }
 </style>

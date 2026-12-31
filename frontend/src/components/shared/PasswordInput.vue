@@ -2,7 +2,10 @@
 import { ref } from "vue";
 import AppIcon from "./AppIcon.vue";
 
-defineProps({ autocomplete: { type: String, required: true } });
+defineProps({
+  autocomplete: { type: String, required: true },
+  required: { type: Boolean, default: true },
+});
 defineOptions({ inheritAttrs: false });
 const password = defineModel({ type: String, required: true });
 const isVisible = ref(false);
@@ -16,7 +19,7 @@ const isVisible = ref(false);
       class="ui-input"
       :type="isVisible ? 'text' : 'password'"
       :autocomplete="autocomplete"
-      required
+      :required="required"
     />
     <button
       type="button"
