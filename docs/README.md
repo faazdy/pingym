@@ -332,7 +332,7 @@ Los usuarios de gym y los usuarios independientes pueden gestionar rutinas. Un u
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| GET | `/api/routines/gym/:gym_id` | Admin/Trainer + gym | Rutinas del gym |
+| GET | `/api/routines/gym/:gym_id` | Admin/Trainer + gym | Rutinas del gym, con `assigned_count` (clientes que la tienen asignada) |
 | GET | `/api/routines/my` | JWT | Mis rutinas (asignadas a mí o creadas por mí) |
 | GET | `/api/routines/exercises` | JWT | Igual que `GET /api/exercises` (globales, propios y del gym) |
 | POST | `/api/routines` | JWT | Crear rutina. Body: `name`, `description?`, `trainer_id?`, `exercises?` (array `{ exercise_id, sets?, reps?, suggested_weight? }`). Solo el staff puede indicar en `trainer_id` a otra persona, que debe ser staff de su gym. La rutina y sus ejercicios se guardan en una sola transacción |
@@ -343,7 +343,7 @@ Los usuarios de gym y los usuarios independientes pueden gestionar rutinas. Un u
 | POST | `/api/routines/:routine_id/exercises` | Staff del gym o creador | Añadir ejercicio a rutina. Body: `exercise_id`, `sets?`, `reps?`, `suggested_weight?` |
 | DELETE | `/api/routines/:routine_id/exercises/:exercise_id` | Staff del gym o creador | Quitar ejercicio de rutina (`:exercise_id` = ID en `routine_exercises`) |
 | PUT | `/api/routines/:routine_id` | Staff del gym o creador | Cambiar nombre y descripción. Body: `name`, `description?` (texto; si falta, queda vacía) |
-| DELETE | `/api/routines/:routine_id` | Staff del gym o creador | Eliminar rutina. Responde 409 si está asignada a un cliente |
+| DELETE | `/api/routines/:routine_id` | Staff del gym o creador | Eliminar rutina. El staff la elimina con sus asignaciones; para su creador responde 409 si está asignada a un cliente |
 
 **Permisos de acceso a rutinas:**
 

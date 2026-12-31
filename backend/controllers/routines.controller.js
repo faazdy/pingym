@@ -18,7 +18,6 @@ const getAssignmentError = async (user, routineId, clientId) => {
 };
 
 const EXERCISE_NOT_FOUND = { message: "Ejercicio no encontrado" };
-const FOREIGN_KEY_VIOLATION = "23503";
 
 // Inserta todos los ejercicios en una sola consulta para no retener la conexión
 const insertRoutineExercises = (db, routineId, items) => {
@@ -40,7 +39,8 @@ export const getRoutinesByGym = async (req, res) => {
       return res.status(403).json({ message: "Acceso denegado" });
     }
     const result = await sql`
-      SELECT r.*, u.name as trainer_name
+      SELECT r.*, u.name as trainer_name,
+        (SELECT COUNT(DISTINCT client_id)::int FROM client_routines WHERE routine_id = r.id) AS assigned_count
       FROM routines r
       LEFT JOIN users u ON r.trainer_id = u.id
       WHERE r.gym_id = ${gym_id}
@@ -300,7 +300,8 @@ export const updateRoutine = async (req, res) => {
   }
 };
 
-// Eliminar rutina (staff del gym o su creador)
+// Eliminar rutina. El staff del gym también quita sus asignaciones;
+// su creador solo puede eliminarla si no está asignada.
 export const deleteRoutine = async (req, res) => {
   try {
     const { routine_id } = req.params;
@@ -312,14 +313,25 @@ export const deleteRoutine = async (req, res) => {
       return res.status(403).json({ message: "Acceso denegado" });
     }
 
-    await sql`DELETE FROM routines WHERE id = ${routine_id}`;
-    res.json({ message: "Rutina eliminada" });
-  } catch (error) {
-    if (error.code === FOREIGN_KEY_VIOLATION && error.table_name === "client_routines") {
+    const deleted = await sql.begin(async (tx) => {
+      // El bloqueo impide que se asigne entre la comprobación y el borrado
+      await tx`SELECT id FROM routines WHERE id = ${routine_id} FOR UPDATE`;
+      if (isStaffOfGym(req.user, routine.gym_id)) {
+        await tx`DELETE FROM client_routines WHERE routine_id = ${routine_id}`;
+      } else {
+        const assignments = await tx`SELECT id FROM client_routines WHERE routine_id = ${routine_id} LIMIT 1`;
+        if (assignments.length > 0) return false;
+      }
+      await tx`DELETE FROM routines WHERE id = ${routine_id}`;
+      return true;
+    });
+    if (!deleted) {
       return res.status(409).json({
-        message: "La rutina está asignada a un cliente. Quita la asignación antes de eliminarla",
+        message: "La rutina está asignada a un cliente. Solo el personal del gym puede eliminarla",
       });
     }
+    res.json({ message: "Rutina eliminada" });
+  } catch (error) {
     res.status(500).json({ error: error.message });
   }
 };

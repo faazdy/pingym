@@ -107,7 +107,7 @@ CREATE TABLE routine_exercises (
 CREATE TABLE client_routines (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   client_id UUID REFERENCES clients_profile(id) ON DELETE CASCADE,
-  routine_id UUID REFERENCES routines(id),
+  routine_id UUID REFERENCES routines(id) ON DELETE CASCADE,
   assigned_at TIMESTAMP DEFAULT NOW()
 );
 

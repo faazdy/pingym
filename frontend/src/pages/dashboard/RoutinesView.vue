@@ -200,6 +200,7 @@
 import { ref, computed, onMounted } from "vue";
 import AppSidebar from "../../components/Nav.vue";
 import { useAuthStore } from "../../stores/auth.store";
+import { pluralize } from "../../utils/format";
 import api from "../../services/api";
 
 const auth = useAuthStore();
@@ -296,6 +297,7 @@ async function handleAssign() {
       routine_id: assignForm.value.routine_id
     });
     closeAssignModal();
+    fetchRoutines();
   } catch (err) {
     assignError.value = err.response?.data?.message || "Error al asignar";
   }
@@ -342,7 +344,11 @@ async function handleAddExercise() {
 }
 
 async function handleDeleteRoutine(r) {
-  if (!confirm(`¿Eliminar la rutina "${r.name}"?`)) return;
+  const count = r.assigned_count;
+  const warning = count > 0
+    ? `\n\nEstá asignada a ${pluralize(count, "cliente", "clientes")} y ${count === 1 ? "dejará" : "dejarán"} de verla. Su progreso se conserva.`
+    : "";
+  if (!confirm(`¿Eliminar la rutina "${r.name}"?${warning}`)) return;
   try {
     await api.delete(`/routines/${r.id}`);
     fetchRoutines();

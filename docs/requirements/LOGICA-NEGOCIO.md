@@ -99,7 +99,7 @@ Las relaciones y cascadas (por ejemplo borrado de gym → usuarios y perfiles) e
 - **Asignar rutina a cliente:** Solo **admin o trainer** del mismo gym. No se puede asignar la misma rutina dos veces al mismo cliente (evitar duplicados).
 - **Ver rutinas:** Un cliente ve “mis rutinas” (asignadas a él o creadas por él si es independiente). Admin/trainer ven rutinas del gym y pueden ver rutinas asignadas a un cliente (mismo gym o propio cliente).
 - **Añadir/quitar ejercicios de una rutina:** Admin o trainer del gym de la rutina, o quien la creó (con o sin gym); el ID en la ruta de “quitar” es el de `routine_exercises`, no el del catálogo de ejercicios.
-- **Editar o eliminar una rutina:** Admin o trainer del gym de la rutina, o quien la creó (con o sin gym). Una rutina asignada a un cliente no se puede eliminar hasta quitar la asignación.
+- **Editar o eliminar una rutina:** Admin o trainer del gym de la rutina, o quien la creó (con o sin gym). Si está asignada, solo el staff del gym puede eliminarla, y los clientes dejan de verla (la app avisa antes); su progreso se conserva.
 - **Último progreso en la rutina:** Al ver los ejercicios de una rutina, cada cliente ve su último peso y reps registrados en cada ejercicio.
 
 ### 4.6 Asistencia

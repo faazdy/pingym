@@ -11,6 +11,16 @@ const NEEDS_GYM = "Acceso denegado. Recurso solo para usuarios vinculados a un g
 
 const link = (routine_id, client_id) => ({ routine_id, client_id });
 
+// Espera a que la petición lanzada quede bloqueada por la transacción abierta
+const waitForLock = async (tx) => {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const [{ waiting }] = await tx`SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted) AS waiting`;
+    if (waiting) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.fail("the request did not reach the lock");
+};
+
 describe("S11: create routine", () => {
   const create = (user, trainer) =>
     ["POST", "/api/routines", user, { name: "New", trainer_id: trainer && ids[trainer] }];
@@ -200,12 +210,49 @@ describe("S23: the creator deletes the routine", () => {
     });
   }
 
-  test("an assigned routine is not deleted", async () => {
+  test("the creator cannot delete it while it is assigned", async () => {
+    await sql`INSERT INTO client_routines ${sql(link(ids.routineOfClientA, ids.profileA))}`;
+
     await assertDenied(
-      ["DELETE", `/api/routines/${ids.routineA}`, users.adminA],
+      ["DELETE", `/api/routines/${ids.routineOfClientA}`, users.clientA],
       409,
-      "La rutina está asignada a un cliente. Quita la asignación antes de eliminarla",
+      "La rutina está asignada a un cliente. Solo el personal del gym puede eliminarla",
     );
+  });
+
+  for (const user of ["adminA", "trainerA"]) {
+    test(`${user} deletes an assigned routine and only its assignments`, async () => {
+      const otherAssignments = (await rows("client_routines", {})).filter((row) => row.routine_id !== ids.routineA);
+      const progress = await rows("exercise_progress", {});
+
+      const response = await request("DELETE", `/api/routines/${ids.routineA}`, users[user]);
+
+      assert.deepEqual(response, { status: 200, body: { message: "Rutina eliminada" } });
+      assert.deepEqual(await rows("routines", { id: ids.routineA }), []);
+      assert.deepEqual(await rows("client_routines", {}), otherAssignments);
+      assert.deepEqual(await rows("exercise_progress", {}), progress);
+    });
+  }
+
+  test("the creator is stopped when the assignment is saved at the same time", async () => {
+    let pending;
+    await sql.begin(async (tx) => {
+      await tx`INSERT INTO client_routines ${sql(link(ids.routineOfClientA, ids.profileA))}`;
+      pending = request("DELETE", `/api/routines/${ids.routineOfClientA}`, users.clientA);
+      await waitForLock(tx);
+    });
+
+    assert.equal((await pending).status, 409);
+    assert.equal((await rows("client_routines", { routine_id: ids.routineOfClientA })).length, 1);
+  });
+
+  test("the gym list counts the clients of each routine", async () => {
+    const { status, body } = await request("GET", `/api/routines/gym/${ids.gymA}`, users.adminA);
+
+    assert.equal(status, 200);
+    const counts = Object.fromEntries(body.map((routine) => [routine.id, routine.assigned_count]));
+    assert.equal(counts[ids.routineA], 1);
+    assert.equal(counts[ids.routineOfClientA], 0);
   });
 });
 
@@ -260,13 +307,7 @@ describe("S24: update routine", () => {
     await sql.begin(async (tx) => {
       await tx`DELETE FROM routines WHERE id = ${ids.routineOfClientA}`;
       pending = request(...update(users.clientA, ids.routineOfClientA));
-      // Se confirma el borrado cuando el UPDATE ya está esperando el bloqueo
-      let waiting = false;
-      for (let attempt = 0; attempt < 100 && !waiting; attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        [{ waiting }] = await tx`SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted) AS waiting`;
-      }
-      assert.ok(waiting, "the update did not reach the lock");
+      await waitForLock(tx);
     });
 
     assert.deepEqual(await pending, { status: 404, body: { message: "Rutina no encontrada" } });
