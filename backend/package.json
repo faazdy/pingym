@@ -4,8 +4,9 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "nodemon src/server.js"
+    "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\"",
+    "dev": "nodemon src/server.js",
+    "test:db": "docker run --rm -d --name pingym_test_db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=pingym_test -p 127.0.0.1:55432:5432 postgres:15-alpine"
   },
   "keywords": [],
   "author": "",

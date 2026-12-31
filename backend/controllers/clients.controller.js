@@ -67,7 +67,7 @@ export const updateClient = async (req, res) => {
       UPDATE clients_profile
       SET phone = ${phone}, address = ${address}, 
           eps = ${eps}, emergency_contact = ${emergency_contact}
-      WHERE id = ${id_client}
+      WHERE id = ${id_client} AND gym_id = ${req.user.gym_id}
       RETURNING *
     `;
 
@@ -87,7 +87,9 @@ export const deleteClient = async (req, res) => {
     const { id_user } = req.params;
 
     const result = await sql`
-      DELETE FROM users WHERE id = ${id_user} RETURNING id
+      DELETE FROM users
+      WHERE id = ${id_user} AND gym_id = ${req.user.gym_id} AND role = 'client'
+      RETURNING id
     `;
 
     if (result.length === 0) {

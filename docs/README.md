@@ -170,6 +170,19 @@ Backend quedará en `http://localhost:3000`, frontend en `http://localhost:5173`
 
 > ✅ En la consola del backend deberías ver: `Servidor corriendo en puerto 3000` y `DB conectada: [...]`
 
+### 5. Ejecutar las pruebas del backend
+
+Requiere Docker y las dependencias del backend instaladas. Las pruebas usan un Postgres desechable en `127.0.0.1:55432`, sin tocar tu base de desarrollo.
+
+```bash
+cd backend
+npm run test:db                # levanta el contenedor pingym_test_db (tarda unos segundos)
+npm test
+docker stop pingym_test_db     # al terminar; el contenedor y sus datos se eliminan
+```
+
+La suite **borra y recrea el esquema** de la base que use. Puedes indicar otra con `TEST_DATABASE_URL`, pero solo se acepta si el host es `localhost` o `127.0.0.1`, el nombre termina en `_test` y la URL no lleva parámetros.
+
 ---
 
 ## API Reference

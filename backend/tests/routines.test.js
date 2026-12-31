@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { assertDenied, request, rows, useTestApp } from "./helpers/app.js";
+import { ids, users } from "./helpers/fixtures.js";
+
+useTestApp();
+
+const DENIED = "Acceso denegado";
+const OWN_DATA_ONLY = "Solo puedes acceder a tus propios datos";
+const NEEDS_GYM = "Acceso denegado. Recurso solo para usuarios vinculados a un gym";
+
+const link = (routine_id, client_id) => ({ routine_id, client_id });
+
+describe("S9: assign routine", () => {
+  const assign = (user, routine, profile) =>
+    ["POST", "/api/routines/assign", user, link(routine, profile)];
+
+  const cases = [
+    ["routine and client of another gym", assign(users.adminA, ids.routineB, ids.profileB), DENIED],
+    ["a routine of another gym", assign(users.trainerA, ids.routineB, ids.profileA), DENIED],
+    ["a client of another gym", assign(users.adminA, ids.routineA, ids.profileB), DENIED],
+    ["an independent routine", assign(users.adminA, ids.routineSolo, ids.profileA), DENIED],
+    ["an independent client", assign(users.adminA, ids.routineA, ids.profileSoloOne), DENIED],
+    ["an admin without gym", assign(users.adminNoGym, ids.routineSolo, ids.profileSoloOne), NEEDS_GYM],
+  ];
+  for (const [name, call, message] of cases) {
+    test(`is denied for ${name}`, async () => {
+      await assertDenied(call, 403, message);
+    });
+  }
+
+  for (const role of ["adminA", "trainerA"]) {
+    test(`${role} assigns a routine of the own gym`, async () => {
+      const response = await request(...assign(users[role], ids.routineOfClientA, ids.profileA));
+
+      assert.equal(response.status, 201);
+      assert.equal((await rows("client_routines", link(ids.routineOfClientA, ids.profileA))).length, 1);
+    });
+  }
+});
+
+describe("S9 and S12: unassign routine", () => {
+  const unassign = (user, routine, profile) =>
+    ["DELETE", "/api/routines/unassign", user, link(routine, profile)];
+
+  const cases = [
+    ["an assignment of another gym", unassign(users.adminA, ids.routineB, ids.profileB)],
+    ["a routine of another gym", unassign(users.trainerA, ids.routineB, ids.profileA)],
+    ["a client of another gym", unassign(users.adminA, ids.routineA, ids.profileB)],
+    ["an admin without gym", unassign(users.adminNoGym, ids.routineSolo, ids.profileSoloOne)],
+  ];
+  for (const [name, call] of cases) {
+    test(`is denied for ${name}`, async () => {
+      await assertDenied(call, 403, DENIED);
+    });
+  }
+
+  test("is denied for a client", async () => {
+    await assertDenied(unassign(users.clientA, ids.routineA, ids.profileA), 403, DENIED);
+  });
+
+  for (const role of ["adminA", "trainerA"]) {
+    test(`${role} removes the assignment and keeps the routine`, async () => {
+      const response = await request(...unassign(users[role], ids.routineA, ids.profileA));
+
+      assert.deepEqual(response, { status: 200, body: { message: "Rutina desasignada correctamente" } });
+      assert.deepEqual(await rows("client_routines", { id: ids.assignmentA }), []);
+      assert.equal((await rows("routines", { id: ids.routineA })).length, 1);
+    });
+  }
+});
+
+describe("S10: read client routines", () => {
+  const read = (user, profile) => ["GET", `/api/routines/client/${profile}`, user];
+
+  const cases = [
+    ["another client", read(users.clientB, ids.profileA), OWN_DATA_ONLY],
+    ["an admin of another gym", read(users.adminB, ids.profileA), DENIED],
+    ["a trainer of another gym", read(users.trainerB, ids.profileA), DENIED],
+    ["a gym admin on an independent client", read(users.adminA, ids.profileSoloOne), DENIED],
+    ["an admin without gym", read(users.adminNoGym, ids.profileSoloOne), NEEDS_GYM],
+  ];
+  for (const [name, call, message] of cases) {
+    test(`is denied for ${name}`, async () => {
+      await assertDenied(call, 403, message);
+    });
+  }
+
+  for (const role of ["clientA", "adminA", "trainerA"]) {
+    test(`is allowed for ${role}`, async () => {
+      const response = await request(...read(users[role], ids.profileA));
+
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.body.map((row) => row.id), [ids.assignmentA]);
+    });
+  }
+});
+
+describe("S11: add and remove routine exercises", () => {
+  const exercise = { exercise_id: ids.exercise, sets: 5, reps: 5 };
+  const add = (user, routine) => ["POST", `/api/routines/${routine}/exercises`, user, exercise];
+  const remove = (user, routine, entry) => ["DELETE", `/api/routines/${routine}/exercises/${entry}`, user];
+
+  const denied = [
+    ["a trainer of another gym", users.trainerB, "routineA", "entryA"],
+    ["an admin of another gym", users.adminB, "routineA", "entryA"],
+    ["a gym client on a routine created by someone else", users.clientA, "routineA", "entryA"],
+    ["another independent user", users.soloTwo, "routineSolo", "entrySolo"],
+    ["a gym admin on an independent routine", users.adminA, "routineSolo", "entrySolo"],
+    ["an admin without gym", users.adminNoGym, "routineSolo", "entrySolo"],
+    ["a trainer without gym", users.trainerNoGym, "routineSolo", "entrySolo"],
+  ];
+  for (const [name, user, routine, entry] of denied) {
+    test(`add is denied for ${name}`, async () => {
+      await assertDenied(add(user, ids[routine]), 403, DENIED);
+    });
+
+    test(`remove is denied for ${name}`, async () => {
+      await assertDenied(remove(user, ids[routine], ids[entry]), 403, DENIED);
+    });
+  }
+
+  test("remove does not delete an entry of another routine through an own routine", async () => {
+    const call = remove(users.soloOne, ids.routineSolo, ids.entryB);
+    await assertDenied(call, 404, "Ejercicio no encontrado");
+  });
+
+  const allowed = [
+    ["an admin of the gym", users.adminA, "routineA", "entryA"],
+    ["a trainer of the gym", users.trainerA, "routineOfClientA", "entryOfClientA"],
+    ["a gym client on the own routine", users.clientA, "routineOfClientA", "entryOfClientA"],
+    ["an independent user on the own routine", users.soloOne, "routineSolo", "entrySolo"],
+  ];
+  for (const [name, user, routine, entry] of allowed) {
+    test(`add is allowed for ${name}`, async () => {
+      const response = await request(...add(user, ids[routine]));
+
+      assert.equal(response.status, 201);
+      const [created] = await rows("routine_exercises", { id: response.body.id });
+      assert.deepEqual([created.routine_id, created.sets, created.reps], [ids[routine], 5, 5]);
+    });
+
+    test(`remove is allowed for ${name}`, async () => {
+      const response = await request(...remove(user, ids[routine], ids[entry]));
+
+      assert.equal(response.status, 200);
+      assert.deepEqual(await rows("routine_exercises", { id: ids[entry] }), []);
+    });
+  }
+});
+
+describe("S12: delete routine still works", () => {
+  // Rutinas sin asignaciones: borrar una rutina asignada pertenece a S18
+  const allowed = [
+    ["a trainer of the gym", users.trainerA, ids.routineOfClientA],
+    ["the independent owner", users.soloOne, ids.routineSolo],
+  ];
+  for (const [name, user, routine] of allowed) {
+    test(`is allowed for ${name}`, async () => {
+      const response = await request("DELETE", `/api/routines/${routine}`, user);
+
+      assert.deepEqual(response, { status: 200, body: { message: "Rutina eliminada" } });
+      assert.deepEqual(await rows("routines", { id: routine }), []);
+    });
+  }
+
+  test("is denied for an admin of another gym", async () => {
+    await assertDenied(["DELETE", `/api/routines/${ids.routineA}`, users.adminB], 403, DENIED);
+  });
+});

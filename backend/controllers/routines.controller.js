@@ -1,4 +1,21 @@
 import sql from "../config/db.js";
+import { getClientAccessError, isStaffOfGym } from "../utils/access.js";
+
+// Puede editar los ejercicios: staff del gym de la rutina o su creador.
+const canEditRoutine = (user, routine) =>
+  isStaffOfGym(user, routine.gym_id) || routine.trainer_id === user.id;
+
+// El staff solo vincula rutinas y clientes de su propio gym.
+const getAssignmentError = async (user, routineId, clientId) => {
+  const [routine] = await sql`SELECT gym_id FROM routines WHERE id = ${routineId}`;
+  if (!routine) return { status: 404, message: "Rutina no encontrada" };
+  const [client] = await sql`SELECT gym_id FROM clients_profile WHERE id = ${clientId}`;
+  if (!client) return { status: 404, message: "Cliente no encontrado" };
+  if (!isStaffOfGym(user, routine.gym_id) || !isStaffOfGym(user, client.gym_id)) {
+    return { status: 403, message: "Acceso denegado" };
+  }
+  return null;
+};
 
 // Listar rutinas de un gym (admin o trainer del mismo gym)
 export const getRoutinesByGym = async (req, res) => {
@@ -91,6 +108,10 @@ export const assignRoutineToClient = async (req, res) => {
     if (!client_id || !routine_id) {
       return res.status(400).json({ message: "client_id y routine_id son requeridos" });
     }
+    const accessError = await getAssignmentError(req.user, routine_id, client_id);
+    if (accessError) {
+      return res.status(accessError.status).json({ message: accessError.message });
+    }
     const existing = await sql`
       SELECT id FROM client_routines WHERE client_id = ${client_id} AND routine_id = ${routine_id}
     `;
@@ -112,6 +133,10 @@ export const assignRoutineToClient = async (req, res) => {
 export const getClientRoutines = async (req, res) => {
   try {
     const { client_id } = req.params;
+    const accessError = await getClientAccessError(req.user, client_id);
+    if (accessError) {
+      return res.status(accessError.status).json({ message: accessError.message });
+    }
     const result = await sql`
       SELECT cr.*, r.name as routine_name, r.description, u.name as trainer_name
       FROM client_routines cr
@@ -164,15 +189,11 @@ export const addExerciseToRoutine = async (req, res) => {
       return res.status(400).json({ message: "exercise_id es requerido" });
     }
 
-    // Verificar que la rutina pertenece al gym del usuario
-    const routine = await sql`SELECT gym_id FROM routines WHERE id = ${routine_id}`;
+    const routine = await sql`SELECT gym_id, trainer_id FROM routines WHERE id = ${routine_id}`;
     if (routine.length === 0) {
       return res.status(404).json({ message: "Rutina no encontrada" });
     }
-    const isGymMatch = routine[0].gym_id && routine[0].gym_id === req.user.gym_id;
-    const isOwner = !routine[0].gym_id && routine[0].trainer_id === req.user.id;
-
-    if (!isGymMatch && !isOwner) {
+    if (!canEditRoutine(req.user, routine[0])) {
       return res.status(403).json({ message: "Acceso denegado" });
     }
 
@@ -191,6 +212,14 @@ export const addExerciseToRoutine = async (req, res) => {
 export const removeExerciseFromRoutine = async (req, res) => {
   try {
     const { routine_id, exercise_id } = req.params;
+
+    const routine = await sql`SELECT gym_id, trainer_id FROM routines WHERE id = ${routine_id}`;
+    if (routine.length === 0) {
+      return res.status(404).json({ message: "Rutina no encontrada" });
+    }
+    if (!canEditRoutine(req.user, routine[0])) {
+      return res.status(403).json({ message: "Acceso denegado" });
+    }
 
     const result = await sql`
       DELETE FROM routine_exercises
@@ -273,6 +302,11 @@ export const unassignRoutineFromClient = async (req, res) => {
     const { client_id, routine_id } = req.body;
     if (!client_id || !routine_id) {
       return res.status(400).json({ message: "client_id y routine_id son requeridos" });
+    }
+
+    const accessError = await getAssignmentError(req.user, routine_id, client_id);
+    if (accessError) {
+      return res.status(accessError.status).json({ message: accessError.message });
     }
 
     const result = await sql`

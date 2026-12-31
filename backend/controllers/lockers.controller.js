@@ -1,4 +1,5 @@
 import sql from "../config/db.js";
+import { isStaffOfGym } from "../utils/access.js";
 
 // Mi locker asignado (cliente de gym)
 export const getMyLocker = async (req, res) => {
@@ -55,6 +56,9 @@ export const assignLocker = async (req, res) => {
     if (locker.length === 0) {
       return res.status(404).json({ message: "Casillero no encontrado" });
     }
+    if (!isStaffOfGym(req.user, locker[0].gym_id)) {
+      return res.status(403).json({ message: "Acceso denegado" });
+    }
     if (locker[0].status === "occupied") {
       return res.status(409).json({ message: "El casillero ya está ocupado" });
     }
@@ -100,11 +104,16 @@ export const releaseLocker = async (req, res) => {
     }
 
     const assignment = await sql`
-      SELECT id FROM client_lockers
-      WHERE client_id = ${client_id} AND locker_id = ${locker_id} AND end_date IS NULL
+      SELECT cl.id, l.gym_id
+      FROM client_lockers cl
+      JOIN lockers l ON l.id = cl.locker_id
+      WHERE cl.client_id = ${client_id} AND cl.locker_id = ${locker_id} AND cl.end_date IS NULL
     `;
     if (assignment.length === 0) {
       return res.status(404).json({ message: "No existe asignación activa de este casillero para el cliente" });
+    }
+    if (!isStaffOfGym(req.user, assignment[0].gym_id)) {
+      return res.status(403).json({ message: "Acceso denegado" });
     }
 
     const end_date = new Date().toISOString().slice(0, 10);
@@ -156,9 +165,12 @@ export const deleteLocker = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const locker = await sql`SELECT status FROM lockers WHERE id = ${id}`;
+    const locker = await sql`SELECT status, gym_id FROM lockers WHERE id = ${id}`;
     if (locker.length === 0) {
       return res.status(404).json({ message: "Casillero no encontrado" });
+    }
+    if (!isStaffOfGym(req.user, locker[0].gym_id)) {
+      return res.status(403).json({ message: "Acceso denegado" });
     }
     if (locker[0].status === "occupied") {
       return res.status(409).json({ message: "No se puede eliminar un casillero ocupado" });

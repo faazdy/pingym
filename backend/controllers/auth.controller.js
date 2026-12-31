@@ -201,6 +201,9 @@ export const login = async (req, res) => {
 export const updateGym = async (req, res) => {
   try {
     const { id_gym } = req.params;
+    if (req.user.gym_id == null || req.user.gym_id !== id_gym) {
+      return res.status(403).json({ message: "Acceso denegado" });
+    }
     const { name_gym, address, phone } = req.body;
 
     const result = await sql`
@@ -223,6 +226,9 @@ export const updateGym = async (req, res) => {
 export const deleteGym = async (req, res) => {
   try {
     const { id_gym } = req.params;
+    if (req.user.gym_id == null || req.user.gym_id !== id_gym) {
+      return res.status(403).json({ message: "Acceso denegado" });
+    }
 
     const result =
       await sql`DELETE FROM gyms WHERE id = ${id_gym} RETURNING id`;
@@ -246,7 +252,7 @@ export const updateUser = async (req, res) => {
     const result = await sql`
       UPDATE users
       SET name = ${name}, email = ${email}
-      WHERE id = ${id_user}
+      WHERE id = ${id_user} AND gym_id = ${req.user.gym_id}
       RETURNING id, name, email, role
     `;
 
@@ -265,7 +271,7 @@ export const deleteUser = async (req, res) => {
     const { id_user } = req.params;
 
     const result =
-      await sql`DELETE FROM users WHERE id = ${id_user} RETURNING id`;
+      await sql`DELETE FROM users WHERE id = ${id_user} AND gym_id = ${req.user.gym_id} RETURNING id`;
 
     if (result.length === 0) {
       return res.status(404).json({ message: "Usuario no encontrado" });

@@ -1,4 +1,5 @@
 import sql from "../config/db.js";
+import { getClientAccessError } from "../utils/access.js";
 // progress.controller
 
 // Registrar peso y reps por ejercicio (admin/trainer cualquier cliente; cliente solo el propio)
@@ -13,6 +14,10 @@ export const recordProgress = async (req, res) => {
     }
     if (req.user.role === "client" && req.user.client_profile_id !== client_id) {
       return res.status(403).json({ message: "Solo puedes registrar tu propio progreso" });
+    }
+    const accessError = await getClientAccessError(req.user, client_id);
+    if (accessError) {
+      return res.status(accessError.status).json({ message: accessError.message });
     }
 
     const result = await sql`
@@ -31,6 +36,11 @@ export const getClientProgress = async (req, res) => {
   try {
     const { client_id } = req.params;
     const { exercise_id } = req.query;
+
+    const accessError = await getClientAccessError(req.user, client_id);
+    if (accessError) {
+      return res.status(accessError.status).json({ message: accessError.message });
+    }
 
     if (exercise_id) {
       const result = await sql`

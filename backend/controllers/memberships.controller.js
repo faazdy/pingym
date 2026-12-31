@@ -1,4 +1,5 @@
 import sql from "../config/db.js";
+import { getClientAccessError, isStaffOfGym } from "../utils/access.js";
 
 // Listar membresías de un gym (solo admin)
 export const getMembershipsByGym = async (req, res) => {
@@ -58,8 +59,8 @@ export const assignMembershipToClient = async (req, res) => {
     if (client.length === 0) {
       return res.status(404).json({ message: "Cliente no encontrado" });
     }
-    if (client[0].gym_id !== membership[0].gym_id) {
-      return res.status(400).json({ message: "Cliente y membresía no pertenecen al mismo gym" });
+    if (!isStaffOfGym(req.user, membership[0].gym_id) || !isStaffOfGym(req.user, client[0].gym_id)) {
+      return res.status(403).json({ message: "Acceso denegado" });
     }
 
     const start_date = new Date();
@@ -88,6 +89,11 @@ export const getClientMemberships = async (req, res) => {
   try {
     const { client_id } = req.params;
     const today = new Date().toISOString().slice(0, 10);
+
+    const accessError = await getClientAccessError(req.user, client_id);
+    if (accessError) {
+      return res.status(accessError.status).json({ message: accessError.message });
+    }
 
     // Marcar como expired las que ya vencieron
     await sql`

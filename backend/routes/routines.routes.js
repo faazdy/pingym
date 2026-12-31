@@ -25,7 +25,7 @@ router.get("/client/:client_id", verifyToken, requireGym, requireGymOrOwnClient(
 router.get("/exercises", verifyToken, getExercises);
 router.post("/:routine_id/exercises", verifyToken, addExerciseToRoutine);
 router.delete("/:routine_id/exercises/:exercise_id", verifyToken, removeExerciseFromRoutine);
-router.delete("/:routine_id", verifyToken, deleteRoutine);
 router.delete("/unassign", verifyToken, isAdminOrTrainer, unassignRoutineFromClient);
+router.delete("/:routine_id", verifyToken, deleteRoutine);
 
 export default router;
