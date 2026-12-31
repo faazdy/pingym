@@ -1,325 +1,123 @@
-<template>
-  <div class="app">
-    <AppSidebar />
-    <main class="main">
-      <div class="page page--narrow">
-
-        <div class="page__header">
-          <div class="page__header-left">
-            <span class="page__tag">{{ auth.isAdmin ? 'Recursos' : 'Mi casillero' }}</span>
-            <h1 class="page__title">{{ auth.isAdmin ? 'Casilleros' : 'Mi casillero' }}</h1>
-          </div>
-          <div class="btns-actions" v-if="auth.isAdmin">
-            <button class="btn secundary" @click="showReleaseModal = true">Liberar</button>
-            <button class="btn secundary" @click="showAssignModal = true">Asignar</button>
-            <button class="btn primary" @click="showCreateModal = true">+ Nuevo casillero</button>
-          </div>
-        </div>
-
-        <!-- Stats rápidas -->
-        <div class="row row--3" v-if="auth.isAdmin && lockers.length > 0">
-          <div class="widget widget--stat">
-            <p class="widget__label">Total</p>
-            <p class="widget__number">{{ lockers.length }}</p>
-          </div>
-          <div class="widget widget--stat">
-            <p class="widget__label">Disponibles</p>
-            <p class="widget__number">{{ availableLockers.length }}</p>
-          </div>
-          <div class="widget widget--stat">
-            <p class="widget__label">Ocupados</p>
-            <p class="widget__number">{{ occupiedLockers.length }}</p>
-          </div>
-        </div>
-
-        <!-- Cliente: solo su casillero -->
-        <div v-if="!auth.isAdmin">
-          <div v-if="loading" class="empty">Cargando...</div>
-          <div v-else-if="myLocker" class="locker-card locker-card--my">
-            <span class="locker-card__number">#{{ myLocker.locker_number }}</span>
-            <span class="badge badge--occupied">Asignado</span>
-            <p class="locker-card__meta">Desde {{ formatDate(myLocker.assigned_at) }}</p>
-          </div>
-          <div v-else class="empty">No tienes un casillero asignado</div>
-        </div>
-
-        <!-- Admin: grid completo -->
-        <div v-else-if="loading" class="empty">Cargando...</div>
-        <div v-else-if="lockers.length === 0" class="empty">No hay casilleros. Crea uno para empezar.</div>
-        <div v-else class="lockers-grid">
-          <div
-            v-for="l in lockers"
-            :key="l.id"
-            class="locker-card"
-            :class="{ 'locker-card--occupied': l.status === 'occupied' }"
-          >
-            <span class="locker-card__number">#{{ l.locker_number }}</span>
-            <span class="badge" :class="l.status === 'available' ? 'badge--available' : 'badge--occupied'">
-              {{ l.status === "available" ? "Disponible" : "Ocupado" }}
-            </span>
-            <p v-if="l.client_id" class="locker-card__client">{{ clientName(l.client_id) }}</p>
-            <p v-if="l.assigned_at" class="locker-card__meta">Desde {{ formatDate(l.assigned_at) }}</p>
-            <button v-if="l.status === 'available'" class="action-btn" @click="openAssignWithLocker(l.id)">Asignar cliente</button>
-            <button v-if="l.status === 'available'" class="action-btn action-btn--danger" @click="handleDeleteLocker(l.id)">Eliminar</button>
-          </div>
-        </div>
-
-        <!-- Modal crear casillero -->
-        <div v-if="showCreateModal" class="modal-overlay" @click.self="showCreateModal = false">
-          <div class="modal">
-            <div class="modal__header">
-              <h2 class="modal__title">Nuevo casillero</h2>
-              <button class="modal__close" @click="showCreateModal = false">✕</button>
-            </div>
-            <form class="modal__form" @submit.prevent="handleCreate">
-              <div class="field">
-                <label class="field__label">Número de casillero</label>
-                <input class="field__input" v-model="createForm.locker_number" type="number" min="1" placeholder="Ej: 101" required />
-              </div>
-              <p v-if="createError" class="form__error">{{ createError }}</p>
-              <div class="modal__footer">
-                <button type="button" class="btn secundary" @click="showCreateModal = false">Cancelar</button>
-                <button type="submit" class="btn primary">Crear</button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        <!-- Modal asignar casillero -->
-        <div v-if="showAssignModal" class="modal-overlay" @click.self="closeAssignModal">
-          <div class="modal">
-            <div class="modal__header">
-              <h2 class="modal__title">Asignar casillero</h2>
-              <button class="modal__close" @click="closeAssignModal">✕</button>
-            </div>
-            <form class="modal__form" @submit.prevent="handleAssign">
-              <div class="field">
-                <label class="field__label">Cliente</label>
-                <select class="field__input" v-model="assignForm.client_id" required>
-                  <option value="">Selecciona un cliente</option>
-                  <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
-                </select>
-              </div>
-              <div class="field">
-                <label class="field__label">Casillero</label>
-                <select class="field__input" v-model="assignForm.locker_id" required>
-                  <option value="">Selecciona un casillero disponible</option>
-                  <option v-for="l in availableLockers" :key="l.id" :value="l.id">#{{ l.locker_number }}</option>
-                </select>
-              </div>
-              <p v-if="assignError" class="form__error">{{ assignError }}</p>
-              <div class="modal__footer">
-                <button type="button" class="btn secundary" @click="closeAssignModal">Cancelar</button>
-                <button type="submit" class="btn primary">Asignar</button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        <!-- Modal liberar casillero -->
-        <div v-if="showReleaseModal" class="modal-overlay" @click.self="closeReleaseModal">
-          <div class="modal">
-            <div class="modal__header">
-              <h2 class="modal__title">Liberar casillero</h2>
-              <button class="modal__close" @click="closeReleaseModal">✕</button>
-            </div>
-            <form class="modal__form" @submit.prevent="handleRelease">
-              <div class="field">
-                <label class="field__label">Casillero ocupado</label>
-                <select class="field__input" v-model="releaseForm.locker_id" required>
-                  <option value="">Selecciona un casillero</option>
-                  <option v-for="l in occupiedLockers" :key="l.id" :value="l.id">
-                    #{{ l.locker_number }} — {{ clientName(l.client_id) }}
-                  </option>
-                </select>
-              </div>
-              <p v-if="releaseError" class="form__error">{{ releaseError }}</p>
-              <div class="modal__footer">
-                <button type="button" class="btn secundary" @click="closeReleaseModal">Cancelar</button>
-                <button type="submit" class="btn primary">Liberar</button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-      </div>
-    </main>
-  </div>
-</template>
-
 <script setup>
-import { ref, computed, onMounted } from "vue";
-import AppSidebar from "../../components/Nav.vue";
-import { useAuthStore } from "../../stores/auth.store";
+import { computed, onMounted, ref } from "vue";
 import api from "../../services/api";
+import { useAuthStore } from "../../stores/auth.store";
+import { useDialog } from "../../composables/useDialog";
+import { useLoader } from "../../composables/useLoader";
+import { useToast } from "../../composables/useToast";
+import { formatCalendarDate, pluralize } from "../../utils/format";
+import AppIcon from "../../components/shared/AppIcon.vue";
+import ConfirmDialog from "../../components/shared/ConfirmDialog.vue";
+import FilterChips from "../../components/shared/FilterChips.vue";
+import FormDialog from "../../components/shared/FormDialog.vue";
+import FormField from "../../components/shared/FormField.vue";
+import LoadState from "../../components/shared/LoadState.vue";
+import SectionHeader from "../../components/shared/SectionHeader.vue";
+import StatusPill from "../../components/shared/StatusPill.vue";
+import AssignLockerDialog from "../../components/staff/AssignLockerDialog.vue";
+import StaffLayout from "../../components/staff/StaffLayout.vue";
 
 const auth = useAuthStore();
+const { showToast } = useToast();
+const { dialog, dialogItem, openDialog, closeDialog } = useDialog();
 const lockers = ref([]);
-const myLocker = ref(null);
 const clients = ref([]);
-const loading = ref(false);
-const showCreateModal = ref(false);
-const showAssignModal = ref(false);
-const showReleaseModal = ref(false);
-const createError = ref("");
-const assignError = ref("");
-const releaseError = ref("");
-const createForm = ref({ locker_number: "" });
-const assignForm = ref({ client_id: "", locker_id: "" });
-const releaseForm = ref({ locker_id: "" });
+const filter = ref("all");
+const newNumber = ref("");
 
-const availableLockers = computed(() => lockers.value.filter(l => l.status === "available"));
-const occupiedLockers = computed(() => lockers.value.filter(l => l.status === "occupied"));
-
-function clientName(clientId) {
-  const c = clients.value.find(x => x.id === clientId);
-  return c ? c.name : "—";
-}
-
-function formatDate(d) {
-  if (!d) return "—";
-  return new Date(d).toLocaleDateString("es-ES", { day: "2-digit", month: "short", year: "numeric" });
-}
-
-async function fetchLockers() {
-  loading.value = true;
-  try {
-    if (auth.isAdmin) {
-      const { data } = await api.get(`/lockers/${auth.user?.gym_id}`);
-      lockers.value = data;
-    } else {
-      const { data } = await api.get("/lockers/my");
-      myLocker.value = data;
-    }
-  } catch (err) { console.error(err); }
-  finally { loading.value = false; }
-}
-
-async function fetchClients() {
-  try {
-    const { data } = await api.get(`/clients/${auth.user?.gym_id}`);
-    clients.value = data;
-  } catch (err) { console.error(err); }
-}
-
-async function handleCreate() {
-  createError.value = "";
-  try {
-    await api.post("/lockers", { locker_number: Number(createForm.value.locker_number) });
-    showCreateModal.value = false;
-    createForm.value = { locker_number: "" };
-    fetchLockers();
-  } catch (err) {
-    createError.value = err.response?.data?.message || "Error al crear";
-  }
-}
-
-async function handleAssign() {
-  assignError.value = "";
-  try {
-    await api.post("/lockers/assign", {
-      client_id: assignForm.value.client_id,
-      locker_id: assignForm.value.locker_id
-    });
-    closeAssignModal();
-    fetchLockers();
-  } catch (err) {
-    assignError.value = err.response?.data?.message || "Error al asignar";
-  }
-}
-
-async function handleRelease() {
-  releaseError.value = "";
-  const locker = lockers.value.find(l => l.id === releaseForm.value.locker_id);
-  if (!locker?.client_id) {
-    releaseError.value = "Selecciona un casillero ocupado";
-    return;
-  }
-  try {
-    await api.post("/lockers/release", {
-      client_id: locker.client_id,
-      locker_id: releaseForm.value.locker_id
-    });
-    closeReleaseModal();
-    fetchLockers();
-  } catch (err) {
-    releaseError.value = err.response?.data?.message || "Error al liberar";
-  }
-}
-
-function openAssignWithLocker(lockerId) {
-  assignForm.value.locker_id = lockerId;
-  showAssignModal.value = true;
-}
-
-async function handleDeleteLocker(id) {
-  if (!confirm("¿Eliminar este casillero?")) return;
-  try {
-    await api.delete(`/lockers/${id}`);
-    fetchLockers();
-  } catch (err) {
-    alert(err.response?.data?.message || "Error al eliminar");
-  }
-}
-
-function closeAssignModal() {
-  showAssignModal.value = false;
-  assignForm.value = { client_id: "", locker_id: "" };
-  assignError.value = "";
-}
-
-function closeReleaseModal() {
-  showReleaseModal.value = false;
-  releaseForm.value = { locker_id: "" };
-  releaseError.value = "";
-}
-
-onMounted(() => {
-  fetchLockers();
-  if (auth.isAdmin) fetchClients();
+const { loading, error, load, retry } = useLoader(async () => {
+  const [lockerList, clientList] = await Promise.all([
+    api.get(`/lockers/${auth.user.gym_id}`),
+    api.get(`/clients/${auth.user.gym_id}`),
+  ]);
+  lockers.value = lockerList.data.map((locker) => ({ ...locker, isFree: locker.status === "available" }));
+  clients.value = clientList.data;
 });
+onMounted(load);
+
+const free = computed(() => lockers.value.filter((locker) => locker.isFree));
+const occupied = computed(() => lockers.value.filter((locker) => !locker.isFree));
+const filterOptions = computed(() => [
+  { value: "all", label: "Todos", count: lockers.value.length },
+  { value: "free", label: "Libres", count: free.value.length },
+  { value: "occupied", label: "Ocupados", count: occupied.value.length },
+]);
+const visibleLockers = computed(() => ({ all: lockers, free, occupied })[filter.value].value);
+
+const onSaved = (message) => {
+  closeDialog();
+  showToast(message);
+  load();
+};
+const openNewLocker = () => {
+  newNumber.value = Math.max(0, ...lockers.value.map((locker) => locker.locker_number)) + 1;
+  openDialog("create");
+};
+const createLocker = async () => {
+  await api.post("/lockers", { locker_number: Number(newNumber.value) });
+  onSaved(`Casillero #${newNumber.value} creado`);
+};
+const releaseLocker = async () => {
+  const { id, client_id, locker_number: number } = dialogItem.value;
+  await api.post("/lockers/release", { client_id, locker_id: id });
+  onSaved(`Casillero #${number} libre`);
+};
+const deleteLocker = async () => {
+  await api.delete(`/lockers/${dialogItem.value.id}`);
+  onSaved("Casillero eliminado");
+};
 </script>
 
+<template>
+  <StaffLayout>
+    <div class="ui-page">
+      <SectionHeader title="Casilleros" :subtitle="loading ? '' : `${pluralize(free.length, 'libre', 'libres')} de ${lockers.length}.`">
+        <button type="button" class="ui-btn ui-btn--small" :disabled="loading" @click="openNewLocker"><AppIcon name="plus" :size="18" :stroke-width="2.2" />Nuevo casillero</button>
+      </SectionHeader>
+
+      <LoadState :loading="loading" :error="error" @retry="retry">
+        <FilterChips v-model="filter" label="Filtrar casilleros" :options="filterOptions" />
+        <ul v-if="visibleLockers.length" class="ui-grid lockers">
+          <li v-for="locker in visibleLockers" :key="locker.id" class="locker" :class="{ 'locker--occupied': !locker.isFree }">
+            <div class="locker__top">
+              <span class="locker__number">#{{ locker.locker_number }}</span>
+              <StatusPill :label="locker.isFree ? 'Libre' : 'Ocupado'" :tone="locker.isFree ? 'ok' : 'warn'" />
+            </div>
+            <div class="locker__client">
+              <p>{{ locker.client_name ?? "Sin asignar" }}</p>
+              <p v-if="locker.assigned_at" class="ui-hint">Desde el {{ formatCalendarDate(locker.assigned_at) }}</p>
+            </div>
+            <div class="ui-actions">
+              <button v-if="locker.isFree" type="button" class="ui-btn ui-btn--small" :aria-label="`Asignar casillero ${locker.locker_number}`" @click="openDialog('assign', locker)">Asignar</button>
+              <button v-else type="button" class="ui-btn ui-btn--light ui-btn--small" :aria-label="`Liberar casillero ${locker.locker_number}`" @click="openDialog('release', locker)">Liberar</button>
+              <button v-if="locker.isFree" type="button" class="ui-icon-btn ui-danger-text" :aria-label="`Eliminar casillero ${locker.locker_number}`" @click="openDialog('delete', locker)"><AppIcon name="trash" :size="20" /></button>
+            </div>
+          </li>
+        </ul>
+        <p v-else class="ui-card ui-sub">{{ lockers.length ? "No hay casilleros con ese filtro." : "Aún no hay casilleros. Crea el primero." }}</p>
+      </LoadState>
+    </div>
+
+    <AssignLockerDialog v-if="dialog === 'assign'" :locker="dialogItem" :clients="clients" @saved="onSaved" @close="closeDialog" />
+    <FormDialog v-if="dialog === 'create'" title="Nuevo casillero" :width="440" submit-label="Crear casillero" :save="createLocker" @close="closeDialog">
+      <FormField v-model="newNumber" label="Número" type="number" min="1" step="1" required />
+    </FormDialog>
+    <ConfirmDialog v-if="dialog === 'release'" :title="`¿Liberar el casillero #${dialogItem.locker_number}?`" :message="`${dialogItem.client_name} dejará de tenerlo asignado.`" confirm-label="Liberar" :action="releaseLocker" @close="closeDialog" />
+    <ConfirmDialog v-if="dialog === 'delete'" :title="`¿Eliminar el casillero #${dialogItem.locker_number}?`" message="Desaparecerá de la lista de casilleros." confirm-label="Eliminar casillero" :action="deleteLocker" @close="closeDialog" />
+  </StaffLayout>
+</template>
+
 <style scoped>
-.main{
-  display: flex;
-  justify-content: center;
+.lockers { list-style: none; }
+.locker { display: flex; flex-direction: column; gap: 14px; padding: 18px; border: 1px solid transparent; border-radius: 18px; background: var(--color-surface); }
+.locker--occupied { border-color: #f2dfa6; }
+.locker__top { display: flex; align-items: center; justify-content: space-between; }
+.locker__number { font-size: 28px; line-height: 32px; font-weight: 700; letter-spacing: -0.02em; }
+.locker__client { min-height: 40px; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.locker:not(.locker--occupied) .locker__client { color: var(--color-text-sub); }
+@media (max-width: 699px) {
+  .lockers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .locker { padding: 14px; }
+  .locker__number { font-size: 22px; }
 }
-.lockers-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 12px;
-}
-
-.locker-card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  transition: border-color 0.15s;
-}
-
-.locker-card:hover { border-color: var(--color-text); }
-.locker-card--occupied { border-color: var(--color-warning-border); background: var(--color-warning-bg); }
-.locker-card--my { max-width: 200px; }
-
-.locker-card__number {
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--color-text);
-  letter-spacing: -0.02em;
-}
-
-.locker-card__client { font-size: 11px; color: var(--color-text-sub); }
-
-.locker-card__meta {
-  font-size: 10px;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-}
-
-.action-btn { width: 100%; }
 </style>

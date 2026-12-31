@@ -27,7 +27,7 @@ const routes = [
   {
     path: "/trainers",
     component: () => import("../pages/dashboard/TrainersView.vue"),
-    meta: { requiresAuth: true, requiresGym: true, roles: ["admin", "trainer"] },
+    meta: { requiresAuth: true, requiresGym: true, roles: ["admin"] },
   },
   {
     path: "/memberships",
@@ -44,9 +44,12 @@ const routes = [
   },
   {
     path: "/routines/:routine_id",
-    component: () => import("../pages/client/RoutineDetailView.vue"),
+    component: viewByRole({
+      client: () => import("../pages/client/RoutineDetailView.vue"),
+      staff: () => import("../pages/dashboard/RoutineDetailView.vue"),
+    }),
     props: true,
-    meta: { requiresAuth: true, roles: ["client"] },
+    meta: { requiresAuth: true },
   },
   {
     path: "/exercises",
@@ -66,7 +69,7 @@ const routes = [
   {
     path: "/lockers",
     component: () => import("../pages/dashboard/LockersView.vue"),
-    meta: { requiresAuth: true, requiresGym: true, clientPath: "/my-gym" },
+    meta: { requiresAuth: true, requiresGym: true, clientPath: "/my-gym", roles: ["admin"] },
   },
   {
     path: "/progress",

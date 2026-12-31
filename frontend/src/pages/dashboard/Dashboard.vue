@@ -1,480 +1,123 @@
-<template>
-  <div class="dashboard">
-    <AppSidebar />
-    <main class="dashboard__main dash-center">
-
-      <!-- Admin -->
-      <template v-if="auth.isAdmin">
-        <header class="topbar">
-          <div>
-            <h1 class="topbar__title">{{ auth.user?.gym_name || "GymSaaS" }}</h1>
-            <p class="topbar__sub">Hola, <span class="info-important">{{ auth.user?.name }}</span></p>
-          </div>
-        </header>
-
-        <div class="dashboard__body">
-
-          <!-- Row 1: hero stats -->
-          <div class="row row--2 card-info">
-            <div class="widget widget--dark">
-              <p class="widget__label">Clientes activos</p>
-              <p class="widget__big-number">{{ stats.clients }}</p>
-              <p class="widget__hint">Total registrados en el gym</p>
-            </div>
-            <div class="widget widget--cta w-bg-add">
-              <div>
-                <h3 class="widget__cta-title">Registra un nuevo cliente</h3>
-                <p class="widget__cta-sub">Agrega clientes y asignales membresía y rutina al instante.</p>
-              </div>
-              <router-link class="cta-btn" to="/clients">+ Nuevo cliente</router-link>
-            </div>
-          </div>
-
-          <!-- Row 2: stats secundarias -->
-          <div class="row row--3">
-            <div class="widget widget--stat">
-              <p class="widget__label">Membresías</p>
-              <p class="widget__number">{{ stats.activeMemberships }}</p>
-              <p class="widget__hint">Tipos disponibles</p>
-            </div>
-            <div class="widget widget--stat">
-              <p class="widget__label">Rutinas</p>
-              <p class="widget__number">{{ stats.routines }}</p>
-              <p class="widget__hint">Creadas en el gym</p>
-            </div>
-            <div class="widget widget--stat">
-              <p class="widget__label">Entrenadores</p>
-              <p class="widget__number">{{ stats.trainers }}</p>
-              <p class="widget__hint">En tu equipo</p>
-            </div>
-          </div>
-
-          <!-- Row 3: accesos rápidos -->
-          <div class="widget">
-            <p class="widget__label">Accesos rápidos</p>
-            <div class="quick-grid">
-              <router-link class="quick-item w-bg-1" to="/clients">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/clients.png" alt="icon">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Clientes</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-              <router-link class="quick-item w-bg-2" to="/trainers">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/trainer.png" alt="icon">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Entrenadores</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-              <router-link class="quick-item w-bg-3" to="/memberships">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/membership.png" alt="icon">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Membresías</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-              <router-link class="quick-item w-bg-2" to="/routines">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/routine.png" alt="icon">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Rutinas</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-              <router-link class="quick-item w-bg-1" to="/attendance">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/clients.png" alt="icon">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Asistencia</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-              <router-link class="quick-item w-bg-1" to="/lockers">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/locker.png" alt="icon">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Casilleros</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-              <router-link class="quick-item w-bg-1" to="/progress">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/records.png" alt="icon">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Progresos</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-              <router-link class="quick-item w-bg-1" to="/posts">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/blog.png" alt="icon">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Noticias</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-              <router-link class="quick-item w-bg-1" to="/qr">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/qrcode.png" alt="icon">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Codigo QR</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-            </div>
-          </div>
-
-        </div>
-      </template>
-
-      <!-- Trainer -->
-      <template v-else-if="auth.isTrainer">
-        <header class="topbar">
-          <div>
-            <h1 class="topbar__title">{{ auth.user?.gym_name || "GymSaaS" }}</h1>
-            <p class="topbar__sub">Hola, <span class="info-important">{{ auth.user?.name }}</span></p>
-          </div>
-        </header>
-
-        <div class="dashboard__body">
-          <div class="row row--2">
-            <div class="widget widget--dark">
-              <p class="widget__label">Clientes</p>
-              <p class="widget__big-number">{{ stats.clients }}</p>
-              <p class="widget__hint">En el gym</p>
-            </div>
-            <div class="widget widget--stat">
-              <p class="widget__label">Rutinas</p>
-              <p class="widget__number">{{ stats.routines }}</p>
-              <p class="widget__hint">Disponibles</p>
-            </div>
-          </div>
-
-          <div class="widget">
-            <p class="widget__label">Accesos rápidos</p>
-            <div class="quick-grid">
-              <router-link class="quick-item w-bg-1" to="/clients">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/clients.png" alt="">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Clientes</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-
-              <router-link class="quick-item w-bg-2" to="/routines">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/routine.png" alt="">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Rutinas</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-
-              <router-link class="quick-item w-bg-1" to="/attendance">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/clients.png" alt="">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Asistencia</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-
-              <router-link class="quick-item w-bg-1" to="/progress">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/records.png" alt="">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Progreso</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-
-              <router-link class="quick-item w-bg-1" to="/lockers">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/locker.png" alt="">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Casilleros</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-
-              <router-link class="quick-item w-bg-1" to="/posts">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/blog.png" alt="">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Noticias</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-            </div>
-          </div>
-        </div>
-      </template>
-
-    </main>
-  </div>
-</template>
-
 <script setup>
-import { ref, onMounted } from "vue";
-import AppSidebar from "../../components/Nav.vue";
-import { useAuthStore } from "../../stores/auth.store";
+import { computed, onMounted, ref } from "vue";
+import { RouterLink } from "vue-router";
 import api from "../../services/api";
+import { useAuthStore } from "../../stores/auth.store";
+import { useDialog } from "../../composables/useDialog";
+import { useLoader } from "../../composables/useLoader";
+import { useToast } from "../../composables/useToast";
+import { getPeriod, toRangeParams } from "../../utils/attendance";
+import { firstName, formatLongDate, formatTime, pluralize } from "../../utils/format";
+import { getMembershipStatus } from "../../utils/memberships";
+import AppIcon from "../../components/shared/AppIcon.vue";
+import LoadState from "../../components/shared/LoadState.vue";
+import PersonLabel from "../../components/shared/PersonLabel.vue";
+import SectionHeader from "../../components/shared/SectionHeader.vue";
+import StatCard from "../../components/shared/StatCard.vue";
+import StatusPill from "../../components/shared/StatusPill.vue";
+import AssignMembershipDialog from "../../components/staff/AssignMembershipDialog.vue";
+import StaffLayout from "../../components/staff/StaffLayout.vue";
 
 const auth = useAuthStore();
-const stats = ref({ clients: 0, activeMemberships: 0, routines: 0, trainers: 0 });
+const { showToast } = useToast();
+const { dialog, dialogItem, openDialog, closeDialog } = useDialog();
+const gymId = auth.user.gym_id;
 
-async function fetchStats() {
-  if (!auth.hasGym) return;
-  try {
-    if (auth.isAdmin) {
-      const [clientsRes, routinesRes, membershipsRes, trainersRes] = await Promise.all([
-        api.get(`/clients/${auth.user.gym_id}`),
-        api.get(`/routines/gym/${auth.user.gym_id}`),
-        api.get(`/memberships/gym/${auth.user.gym_id}`).catch(() => ({ data: [] })),
-        api.get(`/trainers`).catch(() => ({ data: [] })),
-      ]);
-      stats.value = {
-        clients: clientsRes.data?.length ?? 0,
-        routines: routinesRes.data?.length ?? 0,
-        activeMemberships: membershipsRes.data?.length ?? 0,
-        trainers: trainersRes.data?.length ?? 0,
-      };
-    } else {
-      const [clientsRes, routinesRes] = await Promise.all([
-        api.get(`/clients/${auth.user.gym_id}`),
-        api.get(`/routines/gym/${auth.user.gym_id}`),
-      ]);
-      stats.value = {
-        clients: clientsRes.data?.length ?? 0,
-        routines: routinesRes.data?.length ?? 0,
-        activeMemberships: 0,
-        trainers: 0,
-      };
-    }
-  } catch (err) { console.error(err); }
-}
+const clients = ref([]);
+const entries = ref([]);
+const routines = ref([]);
+const lockers = ref([]);
+const plans = ref([]);
 
-onMounted(() => {
-  fetchStats();
+const { loading, error, load, retry } = useLoader(async () => {
+  // Casilleros y planes solo los gestiona el administrador
+  const adminData = auth.isAdmin
+    ? [api.get(`/lockers/${gymId}`), api.get(`/memberships/gym/${gymId}`)]
+    : [api.get(`/routines/gym/${gymId}`)];
+  const [clientList, attendance, ...rest] = await Promise.all([
+    api.get(`/clients/${gymId}`),
+    api.get(`/attendance/${gymId}`, { params: toRangeParams(getPeriod(new Date(), "day")) }),
+    ...adminData,
+  ]);
+  clients.value = clientList.data;
+  entries.value = attendance.data;
+  if (auth.isAdmin) [lockers.value, plans.value] = rest.map(({ data }) => data);
+  else routines.value = rest[0].data;
 });
+onMounted(load);
+
+const withStatus = computed(() => clients.value.map((client) => ({ ...client, status: getMembershipStatus(client) })));
+const expiring = computed(() => withStatus.value.filter((client) => client.status.kind === "expiring"));
+const needAttention = computed(() => [...withStatus.value.filter((client) => client.status.kind === "none"), ...expiring.value]);
+const withMembership = computed(() => withStatus.value.filter((client) => client.status.kind !== "none").length);
+const freeLockers = computed(() => lockers.value.filter((locker) => locker.status === "available").length);
+
+const onAssigned = (message) => {
+  closeDialog();
+  showToast(message);
+  load();
+};
 </script>
 
+<template>
+  <StaffLayout>
+    <div class="ui-page">
+      <SectionHeader :title="`Hola, ${firstName(auth.user.name)}`" :subtitle="`${formatLongDate(new Date())} · ${auth.user.gym_name}`">
+        <RouterLink v-if="auth.isAdmin" to="/clients?new=1" class="ui-btn ui-btn--light ui-btn--small">Nuevo cliente</RouterLink>
+        <button v-if="auth.isAdmin" type="button" class="ui-btn ui-btn--light ui-btn--small" :disabled="loading" @click="openDialog('assign')">Asignar membresía</button>
+        <RouterLink to="/attendance" class="ui-btn ui-btn--small"><AppIcon name="check" :size="18" :stroke-width="2.2" class="check" />Registrar entrada</RouterLink>
+      </SectionHeader>
+
+      <LoadState :loading="loading" :error="error" @retry="retry">
+        <div class="stats">
+          <StatCard to="/clients" label="Clientes" :value="clients.length" :hint="`${withMembership} con membresía activa`" />
+          <StatCard to="/attendance" label="Entradas hoy" :value="entries.length" hint="Registradas en recepción" />
+          <StatCard v-if="auth.isAdmin" to="/lockers" label="Casilleros libres" :value="freeLockers" :hint="`De ${lockers.length} en total`" />
+          <StatCard v-else to="/routines" label="Rutinas" :value="routines.length" hint="En el gimnasio" />
+          <StatCard :to="auth.isAdmin ? '/memberships' : '/clients'" label="Por vencer" :value="expiring.length" hint="En los próximos 7 días" />
+        </div>
+
+        <div class="columns">
+          <section class="ui-block">
+            <h2 class="ui-heading">Requieren atención</h2>
+            <ul v-if="needAttention.length" class="ui-list">
+              <li v-for="client in needAttention" :key="client.id" class="ui-row">
+                <PersonLabel :name="client.name" class="grow" />
+                <StatusPill :label="client.status.label" :tone="client.status.tone" />
+                <button v-if="auth.isAdmin" type="button" class="ui-btn ui-btn--light ui-btn--small" @click="openDialog('assign', client)">
+                  {{ client.status.kind === "none" ? "Asignar" : "Renovar" }}<span class="visually-hidden"> membresía de {{ client.name }}</span>
+                </button>
+              </li>
+            </ul>
+            <p v-else class="ui-card ui-sub">Todos tus clientes tienen la membresía al día.</p>
+          </section>
+
+          <section class="ui-block">
+            <div class="ui-toolbar">
+              <h2 class="ui-heading">Entradas de hoy</h2>
+              <RouterLink to="/attendance" class="more">Ver asistencia</RouterLink>
+            </div>
+            <ul v-if="entries.length" class="ui-list">
+              <li v-for="entry in entries" :key="entry.id" class="ui-row">
+                <PersonLabel :name="entry.client_name" class="grow" />
+                <span class="ui-sub">{{ formatTime(entry.check_in) }}</span>
+              </li>
+            </ul>
+            <p v-else class="ui-card ui-sub">{{ pluralize(0, "entrada", "entradas") }} por ahora.</p>
+          </section>
+        </div>
+      </LoadState>
+    </div>
+
+    <AssignMembershipDialog v-if="dialog === 'assign'" :clients="clients" :plans="plans" :initial-client-id="dialogItem?.id" @saved="onAssigned" @close="closeDialog" />
+  </StaffLayout>
+</template>
+
 <style scoped>
-/* ── Shell ── */
-.dashboard {
-  display: flex;
-  min-height: 100vh;
-  font-family: var(--font-sans);
-  background-image: url('../../assets/images/backgrounds/bgapp2.png');
-}
-
-.dashboard__main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  padding-bottom: 80px;
-}
-
-.dash-center {
-  max-width: 1250px;
-  margin: 2rem auto;
-}
-
-/* ── Topbar ── */
-.topbar {
-  padding: 28px 5% 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  margin-bottom: 24px;
-}
-
-.topbar__title {
-  font-size: 22px;
-  font-weight: 700;
-  color: #111;
-  letter-spacing: -0.03em;
-}
-
-.topbar__sub {
-  font-size: 13px;
-  color: #999;
-  margin-top: 2px;
-}
-
-/* ── Body ── */
-.dashboard__body {
-  padding: 0 5%;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-/* ── Rows ── */
-.row {
-  display: grid;
-  gap: 12px;
-}
-
-.row--2 {
-  grid-template-columns: 1fr 2fr;
-}
-
-.row--3 {
-  grid-template-columns: repeat(3, 1fr);
-}
-
-/* ── Widget base ── */
-.widget {
-  background: #fff;
-  border-radius: 16px;
-  padding: 24px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-}
-
-/* widgets backgrounds */
-.w-bg-add {
-  background-image: url('../../assets/images/content/widgets/add.png') !important;
-  background-size: cover !important;
-  background-position: center !important;
-  background-repeat: no-repeat !important;
-}
-
-.widget__label {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #999;
-  margin-bottom: 10px;
-}
-
-.widget__hint {
-  font-size: 12px;
-  color: #aaa;
-  margin-top: 6px;
-}
-
-/* ── Dark widget ── */
-.widget--dark {
-  background: #111;
-  border-color: #111;
-}
-
-.widget--dark .widget__label {
-  color: rgba(255, 255, 255, 0.35);
-}
-
-.widget--dark .widget__hint {
-  color: rgba(255, 255, 255, 0.3);
-}
-
-.widget__big-number {
-  font-size: 48px;
-  font-weight: 700;
-  color: #fff;
-  letter-spacing: -0.05em;
-  line-height: 1;
-}
-
-.widget-info {
-  background-color: #caf0f8;
-  color: #0077b6;
-  border: 0;
-}
-
-/* ── Stat widget ── */
-.widget--stat {
-  display: flex;
-  flex-direction: column;
-}
-
-.widget__number {
-  font-size: 36px;
-  font-weight: 700;
-  color: #111;
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-
-/* ── CTA widget ── */
-.widget--cta {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 20px;
-  background: #f9f9f7;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-}
-
-.widget__cta-title {
-  font-size: 18px;
-  font-weight: 600;
-  color: #111;
-  letter-spacing: -0.02em;
-  margin-bottom: 6px;
-}
-
-.widget__cta-sub {
-  font-size: 13px;
-  color: #888;
-  line-height: 1.5;
-}
-
-.cta-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: #111;
-  color: #fff;
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 500;
-  padding: 9px 16px;
-  border-radius: 8px;
-  text-decoration: none;
-  letter-spacing: -0.01em;
-  transition: background 0.15s;
-  align-self: flex-start;
-}
-
-.cta-btn:hover {
-  background: #333;
-}
-
-/* ── Responsive ── */
-@media (max-width: 900px) {
-  .row--2 {
-    grid-template-columns: 1fr;
-  }
-
-  .row--3 {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .quick-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 24px 20px; align-items: start; }
+.columns .ui-row { flex-wrap: wrap; }
+.grow { flex: 1 1 140px; }
+.check { color: var(--color-secondary); }
+.more { color: var(--color-text); font-size: 15px; font-weight: 500; }
 </style>

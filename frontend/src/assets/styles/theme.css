@@ -15,6 +15,12 @@
   --color-success: #1a7f45;
   --color-error: #b42318;
   --color-dark-sub: #cfcfcb;
+  --color-ok-bg: #e7f5ec;
+  --color-ok-text: #1a6b3c;
+  --color-warn-bg: #fff1cc;
+  --color-warn-text: #6b4a00;
+  --color-info-bg: #e6edfb;
+  --color-info-text: #1f4fb5;
   --radius-control: 14px;
   --radius-list: 14px;
   --radius-card: 20px;
@@ -70,6 +76,8 @@
 .ui-btn--danger { background: var(--color-error); border-color: var(--color-error); }
 .ui-btn--danger:hover { background: #912018; }
 
+.ui-btn--small { min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 15px; white-space: nowrap; }
+
 .ui-icon-btn {
   display: flex;
   align-items: center;
@@ -84,6 +92,7 @@
   cursor: pointer;
 }
 .ui-icon-btn:hover { background: var(--color-fill); }
+.ui-danger-text { color: var(--color-error); }
 
 /* ── Listas agrupadas ── */
 .ui-section { display: flex; flex-direction: column; gap: 6px; }
@@ -102,7 +111,7 @@
 a.ui-row:hover { background: var(--color-surface-alt); }
 .ui-list a.ui-row:focus-visible { outline-offset: -3px; }
 .ui-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
-.ui-row__title { font-weight: 500; }
+.ui-row__title { font-size: 17px; line-height: 1.35; font-weight: 500; }
 .ui-tile {
   display: flex;
   align-items: center;
@@ -135,8 +144,34 @@ a.ui-row:hover { background: var(--color-surface-alt); }
 textarea.ui-input { padding: 12px 16px; resize: vertical; }
 .ui-input::placeholder { color: #6f6f6b; }
 .ui-input:focus { outline: none; border-color: var(--color-text); box-shadow: 0 0 0 3px rgba(255, 183, 3, 0.45); }
+.ui-hint { font-size: 13px; line-height: 18px; color: var(--color-text-sub); }
 .ui-actions { display: flex; gap: 8px; }
 .ui-actions > .ui-btn:first-child { flex: 1; }
+
+/* ── Pantallas de gestión (staff y superadmin) ── */
+.ui-page { display: flex; flex-direction: column; gap: 24px; }
+.ui-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.ui-block { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ui-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+
+/* Tabla que en móvil muestra cada fila como una tarjeta; data-label pone el nombre de la columna */
+.ui-table { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: var(--radius-list); background: var(--color-surface); overflow: hidden; font-size: 15px; }
+.ui-table th, .ui-table td { padding: 12px 16px; text-align: left; font-weight: 400; overflow-wrap: anywhere; }
+.ui-table thead th { background: #fafaf8; font-size: 13px; font-weight: 600; color: var(--color-text-sub); }
+.ui-table tbody th, .ui-table tbody td { border-top: 1px solid var(--color-divider); }
+.ui-table tbody tr:hover { background: #fafaf8; }
+.ui-table__actions { display: flex; justify-content: flex-end; gap: 6px; }
+
+@media (max-width: 699px) {
+  .ui-table, .ui-table tbody, .ui-table tr, .ui-table td, .ui-table th { display: block; }
+  .ui-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ui-table tbody tr { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
+  .ui-table tbody tr + tr { border-top: 1px solid var(--color-divider); }
+  .ui-table tbody th, .ui-table tbody td { padding: 0; border: 0; }
+  .ui-table td[data-label] { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: right; }
+  .ui-table td[data-label]::before { content: attr(data-label); flex: none; font-size: 13px; color: var(--color-text-sub); }
+  .ui-table__actions { justify-content: flex-start; }
+}
 
 /* Utilidades: ganan siempre al display propio del elemento */
 @media (max-width: 899px) { .only-desktop { display: none !important; } }

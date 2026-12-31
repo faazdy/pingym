@@ -1,177 +1,118 @@
-<template>
-  <div class="app">
-    <AppSidebar />
-    <main class="main">
-      <div class="page">
-
-        <div class="page__header">
-          <div class="page__header-left">
-            <span class="page__tag">Gestión</span>
-            <h1 class="page__title">Clientes</h1>
-          </div>
-          <div class="btns-actions" v-if="auth.isAdmin">
-            <button class="btn primary" @click="showModal = true">+ Nuevo cliente</button>
-          </div>
-        </div>
-
-        <div class="toolbar">
-          <input class="search" v-model="search" placeholder="Buscar por nombre o email..." />
-          <span class="section__count">{{ filteredClients.length }} clientes</span>
-        </div>
-
-        <div class="table-wrap">
-          <table class="table">
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Email</th>
-                <th>Teléfono</th>
-                <th>Membresía</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-if="loading">
-                <td colspan="5" class="table__empty">Cargando...</td>
-              </tr>
-              <tr v-else-if="filteredClients.length === 0">
-                <td colspan="5" class="table__empty">No hay clientes registrados</td>
-              </tr>
-              <tr v-for="client in filteredClients" :key="client.id" class="table__row">
-                <td class="table__name">{{ client.name }}</td>
-                <td class="table__sub">{{ client.email }}</td>
-                <td class="table__sub">{{ client.phone || "—" }}</td>
-                <td>
-                  <span v-if="!client.membership_status" class="badge badge--none">Sin membresía</span>
-                  <span v-else-if="client.membership_status === 'active'" class="badge badge--active">
-                    Activo · {{ client.days_remaining }}d
-                  </span>
-                  <span v-else class="badge badge--expired">Vencida</span>
-                </td>
-                <td class="table__actions">
-                  <button v-if="auth.isAdmin" class="action-btn" @click="editClient(client)">Editar</button>
-                  <button v-if="auth.isAdmin" class="action-btn action-btn--danger" @click="deleteClient(client.user_id)">Eliminar</button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Modal -->
-        <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
-          <div class="modal">
-            <div class="modal__header">
-              <h2 class="modal__title">{{ editingClient ? "Editar cliente" : "Nuevo cliente" }}</h2>
-              <button class="modal__close" @click="closeModal">✕</button>
-            </div>
-            <form class="modal__form" @submit.prevent="handleSubmit">
-              <div class="field">
-                <label class="field__label">Nombre</label>
-                <input class="field__input" v-model="form.name" required />
-              </div>
-              <div class="field">
-                <label class="field__label">Email</label>
-                <input class="field__input" v-model="form.email" type="email" required />
-              </div>
-              <div class="field" v-if="!editingClient">
-                <label class="field__label">Contraseña</label>
-                <input class="field__input" v-model="form.password" type="password" required />
-              </div>
-              <div class="fields-row">
-                <div class="field">
-                  <label class="field__label">Teléfono</label>
-                  <input class="field__input" v-model="form.phone" />
-                </div>
-                <div class="field">
-                  <label class="field__label">EPS</label>
-                  <input class="field__input" v-model="form.eps" />
-                </div>
-              </div>
-              <div class="field">
-                <label class="field__label">Dirección</label>
-                <input class="field__input" v-model="form.address" />
-              </div>
-              <div class="field">
-                <label class="field__label">Contacto de emergencia</label>
-                <input class="field__input" v-model="form.emergency_contact" />
-              </div>
-              <p v-if="formError" class="form__error">{{ formError }}</p>
-              <div class="modal__footer">
-                <button type="button" class="btn secundary" @click="closeModal">Cancelar</button>
-                <button type="submit" class="btn primary">{{ editingClient ? "Guardar" : "Crear" }}</button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-      </div>
-    </main>
-  </div>
-</template>
-
 <script setup>
-import { ref, computed, onMounted } from "vue";
-import AppSidebar from "../../components/Nav.vue";
-import { useAuthStore } from "../../stores/auth.store";
+import { computed, onMounted, ref } from "vue";
+import { useRoute } from "vue-router";
 import api from "../../services/api";
+import { useAuthStore } from "../../stores/auth.store";
+import { useDialog } from "../../composables/useDialog";
+import { useLoader } from "../../composables/useLoader";
+import { useToast } from "../../composables/useToast";
+import { matchesSearch, pluralize } from "../../utils/format";
+import { getMembershipStatus } from "../../utils/memberships";
+import AppIcon from "../../components/shared/AppIcon.vue";
+import ConfirmDialog from "../../components/shared/ConfirmDialog.vue";
+import FilterChips from "../../components/shared/FilterChips.vue";
+import LoadState from "../../components/shared/LoadState.vue";
+import PersonLabel from "../../components/shared/PersonLabel.vue";
+import SearchInput from "../../components/shared/SearchInput.vue";
+import SectionHeader from "../../components/shared/SectionHeader.vue";
+import StatusPill from "../../components/shared/StatusPill.vue";
+import ClientFormDialog from "../../components/staff/ClientFormDialog.vue";
+import StaffLayout from "../../components/staff/StaffLayout.vue";
+
+const FILTERS = [
+  { value: "all", label: "Todos", matches: () => true },
+  { value: "active", label: "Activos", matches: (kind) => kind !== "none" },
+  { value: "expiring", label: "Por vencer", matches: (kind) => kind === "expiring" },
+  { value: "none", label: "Sin membresía", matches: (kind) => kind === "none" },
+];
 
 const auth = useAuthStore();
+const route = useRoute();
+const { showToast } = useToast();
+const { dialog, dialogItem, openDialog, closeDialog } = useDialog();
+
 const clients = ref([]);
-const loading = ref(false);
+const plans = ref([]);
+const filter = ref("all");
 const search = ref("");
-const showModal = ref(false);
-const editingClient = ref(null);
-const formError = ref("");
-const form = ref({ name: "", email: "", password: "", phone: "", address: "", eps: "", emergency_contact: "" });
 
-const filteredClients = computed(() =>
-  clients.value.filter(c =>
-    c.name?.toLowerCase().includes(search.value.toLowerCase()) ||
-    c.email?.toLowerCase().includes(search.value.toLowerCase())
-  )
+const { loading, error, load, retry } = useLoader(async () => {
+  const [clientList, planList] = await Promise.all([
+    api.get(`/clients/${auth.user.gym_id}`),
+    api.get(`/memberships/gym/${auth.user.gym_id}`),
+  ]);
+  clients.value = clientList.data.map((client) => ({ ...client, status: getMembershipStatus(client) }));
+  plans.value = planList.data;
+});
+onMounted(async () => {
+  await load();
+  if (route.query.new && auth.isAdmin) openDialog("form"); // enlace "Nuevo cliente" de Inicio
+});
+
+const filterOptions = computed(() =>
+  FILTERS.map((option) => ({ ...option, count: clients.value.filter(({ status }) => option.matches(status.kind)).length })),
 );
+const visibleClients = computed(() => {
+  const { matches } = FILTERS.find((option) => option.value === filter.value);
+  return clients.value.filter((client) => matches(client.status.kind) && matchesSearch(search.value, client.name, client.email));
+});
 
-async function fetchClients() {
-  loading.value = true;
-  try {
-    const { data } = await api.get(`/clients/${auth.user?.gym_id}`);
-    clients.value = data;
-  } catch (err) { console.error(err); }
-  finally { loading.value = false; }
-}
-
-async function handleSubmit() {
-  formError.value = "";
-  try {
-    if (editingClient.value) {
-      await api.put(`/clients/detail/${editingClient.value.id}`, form.value);
-    } else {
-      await api.post("/auth/register-user", { ...form.value, role: "client" });
-    }
-    closeModal();
-    fetchClients();
-  } catch (err) {
-    formError.value = err.response?.data?.message || "Error al guardar";
-  }
-}
-
-function editClient(client) {
-  editingClient.value = client;
-  form.value = { ...client, password: "" };
-  showModal.value = true;
-}
-
-async function deleteClient(userId) {
-  if (!confirm("¿Eliminar este cliente?")) return;
-  await api.delete(`/clients/${userId}`);
-  fetchClients();
-}
-
-function closeModal() {
-  showModal.value = false;
-  editingClient.value = null;
-  form.value = { name: "", email: "", password: "", phone: "", address: "", eps: "", emergency_contact: "" };
-}
-
-onMounted(fetchClients);
+const onSaved = (message) => {
+  closeDialog();
+  showToast(message);
+  load();
+};
+const deleteClient = async () => {
+  await api.delete(`/clients/${dialogItem.value.user_id}`);
+  onSaved("Cliente eliminado");
+};
 </script>
+
+<template>
+  <StaffLayout>
+    <div class="ui-page">
+      <SectionHeader title="Clientes" :subtitle="loading ? '' : `${pluralize(clients.length, 'cliente', 'clientes')} en ${auth.user.gym_name}.`">
+        <button v-if="auth.isAdmin" type="button" class="ui-btn ui-btn--small" @click="openDialog('form')"><AppIcon name="plus" :size="18" :stroke-width="2.2" />Nuevo cliente</button>
+      </SectionHeader>
+
+      <LoadState :loading="loading" :error="error" @retry="retry">
+        <div class="ui-toolbar">
+          <FilterChips v-model="filter" label="Filtrar por membresía" :options="filterOptions" />
+          <SearchInput v-model="search" label="Buscar por nombre o correo" />
+        </div>
+        <table v-if="visibleClients.length" class="ui-table">
+          <thead>
+            <tr>
+              <th scope="col">Cliente</th><th scope="col">Teléfono</th><th scope="col">Membresía</th><th scope="col">Casillero</th>
+              <th v-if="auth.isAdmin" scope="col"><span class="visually-hidden">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="client in visibleClients" :key="client.id">
+              <th scope="row"><PersonLabel :name="client.name" :subtitle="client.email" /></th>
+              <td data-label="Teléfono">{{ client.phone || "—" }}</td>
+              <td data-label="Membresía"><StatusPill :label="client.status.label" :tone="client.status.tone" /></td>
+              <td data-label="Casillero">{{ client.locker_number == null ? "—" : `#${client.locker_number}` }}</td>
+              <td v-if="auth.isAdmin">
+                <div class="ui-table__actions">
+                  <button type="button" class="ui-btn ui-btn--light ui-btn--small" :aria-label="`Editar a ${client.name}`" @click="openDialog('form', client)">Editar</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else class="ui-card ui-sub">{{ clients.length ? "Ningún cliente coincide con el filtro." : "Aún no hay clientes en el gimnasio." }}</p>
+      </LoadState>
+    </div>
+
+    <ClientFormDialog v-if="dialog === 'form'" :client="dialogItem" :plans="plans" @saved="onSaved" @delete="openDialog('delete', dialogItem)" @close="closeDialog" />
+    <ConfirmDialog
+      v-if="dialog === 'delete'"
+      :title="`¿Eliminar a ${dialogItem.name}?`"
+      message="Se borrará su cuenta y no podrá volver a entrar. Esta acción no se puede deshacer."
+      confirm-label="Eliminar cliente"
+      :action="deleteClient"
+      @close="closeDialog"
+    />
+  </StaffLayout>
+</template>

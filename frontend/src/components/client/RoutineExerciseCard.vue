@@ -1,7 +1,8 @@
 <script setup>
 import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
-import { formatResult, formatShortDate, formatWeight, isToday } from "../../utils/format";
+import { formatResult, formatShortDate, isToday } from "../../utils/format";
+import { formatTarget } from "../../utils/routines";
 import ProgressForm from "./ProgressForm.vue";
 
 const props = defineProps({
@@ -16,11 +17,6 @@ const toggle = (panel) => (openPanel.value = openPanel.value === panel ? null : 
 const hasRecord = computed(() => Boolean(props.exercise.last_progress_id));
 const recordedToday = computed(() => isToday(props.exercise.last_recorded_at));
 const lastResult = computed(() => formatResult({ weight: props.exercise.last_weight, reps: props.exercise.last_reps }));
-const target = computed(() => {
-  const { sets, reps, suggested_weight: weight } = props.exercise;
-  const volume = sets && reps ? `${sets} × ${reps}` : (sets && `${sets} series`) || (reps && `${reps} reps`);
-  return [volume, Number(weight) > 0 && formatWeight(weight)].filter(Boolean).join(" · ") || "Sin objetivo";
-});
 
 // Se parte del último registro; la primera vez, del objetivo de la rutina
 const startValues = computed(() =>
@@ -43,7 +39,7 @@ const onSaved = () => {
         <p class="ui-sub">{{ exercise.muscle_group || "Sin grupo" }}</p>
       </div>
       <dl class="card__values">
-        <div><dt>Objetivo</dt><dd>{{ target }}</dd></div>
+        <div><dt>Objetivo</dt><dd>{{ formatTarget(exercise) }}</dd></div>
         <div :class="{ 'card__value--done': recordedToday }">
           <dt>{{ recordedToday ? "✓ Hoy" : hasRecord ? `Último, ${formatShortDate(exercise.last_recorded_at)}` : "Último" }}</dt>
           <dd>{{ hasRecord ? lastResult : "Sin registros" }}</dd>
