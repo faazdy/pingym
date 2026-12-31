@@ -172,7 +172,7 @@ Backend quedará en `http://localhost:3000`, frontend en `http://localhost:5173`
 
 ### 5. Ejecutar las pruebas del backend
 
-Requiere Docker y las dependencias del backend instaladas. Las pruebas usan un Postgres desechable en `127.0.0.1:55432`, sin tocar tu base de desarrollo.
+Requiere Node 21 o superior, Docker y las dependencias del backend instaladas. Las pruebas usan un Postgres desechable en `127.0.0.1:55432`, sin tocar tu base de desarrollo.
 
 ```bash
 cd backend
@@ -320,7 +320,7 @@ Todos requieren JWT. Admin o trainer: mismo gym. Cliente: solo su propio perfil 
 | GET | `/api/memberships/gym/:gym_id` | Admin/Trainer | Lista de planes del gym |
 | POST | `/api/memberships` | Admin | Crear membresía. Body: `name`, `duration_days` |
 | POST | `/api/memberships/assign` | Admin | Asignar a cliente. Body: `client_id`, `membership_id` |
-| GET | `/api/memberships/client/:client_id` | JWT | Membresías del cliente (días restantes) |
+| GET | `/api/memberships/client/:client_id` | Propio cliente o staff de su gym | Membresías del cliente (días restantes) |
 | PUT | `/api/memberships/:id` | Admin | Actualizar. Body: `name`, `duration_days` |
 | DELETE | `/api/memberships/:id` | Admin | Eliminar membresía |
 
@@ -335,13 +335,13 @@ Los usuarios de gym y los usuarios independientes pueden gestionar rutinas. Un u
 | GET | `/api/routines/gym/:gym_id` | Admin/Trainer + gym | Rutinas del gym |
 | GET | `/api/routines/my` | JWT | Mis rutinas (asignadas a mí o creadas por mí) |
 | GET | `/api/routines/exercises` | JWT | Ejercicios disponibles para el usuario (del gym + propios) |
-| POST | `/api/routines` | JWT | Crear rutina. Body: `name`, `description?`, `trainer_id?`, `exercises?` (array `{ exercise_id, sets?, reps?, suggested_weight? }`) |
+| POST | `/api/routines` | JWT | Crear rutina. Body: `name`, `description?`, `trainer_id?`, `exercises?` (array `{ exercise_id, sets?, reps?, suggested_weight? }`). Solo el staff puede indicar en `trainer_id` a otra persona, que debe ser staff de su gym |
 | GET | `/api/routines/:routine_id/exercises` | JWT | Ejercicios de una rutina (con acceso válido) |
 | POST | `/api/routines/assign` | Admin/Trainer + gym | Asignar rutina a cliente. Body: `client_id`, `routine_id` |
 | DELETE | `/api/routines/unassign` | Admin/Trainer | Desasignar rutina de cliente. Body: `client_id`, `routine_id` |
 | GET | `/api/routines/client/:client_id` | JWT + gym | Rutinas asignadas a un cliente |
-| POST | `/api/routines/:routine_id/exercises` | JWT | Añadir ejercicio a rutina. Body: `exercise_id`, `sets?`, `reps?`, `suggested_weight?` |
-| DELETE | `/api/routines/:routine_id/exercises/:exercise_id` | JWT | Quitar ejercicio de rutina (`:exercise_id` = ID en `routine_exercises`) |
+| POST | `/api/routines/:routine_id/exercises` | Staff del gym o creador | Añadir ejercicio a rutina. Body: `exercise_id`, `sets?`, `reps?`, `suggested_weight?` |
+| DELETE | `/api/routines/:routine_id/exercises/:exercise_id` | Staff del gym o creador | Quitar ejercicio de rutina (`:exercise_id` = ID en `routine_exercises`) |
 | DELETE | `/api/routines/:routine_id` | JWT | Eliminar rutina (admin/trainer del gym o usuario independiente dueño) |
 
 **Permisos de acceso a rutinas:**
@@ -379,7 +379,7 @@ Los usuarios de gym y los usuarios independientes pueden gestionar rutinas. Un u
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
 | POST | `/api/progress` | JWT | Registrar progreso. Body: `client_id`, `exercise_id`, `weight?`, `reps?`. Cliente solo su propio `client_id` |
-| GET | `/api/progress/client/:client_id?exercise_id=uuid` | JWT | Progreso de un cliente (query opcional `exercise_id`) |
+| GET | `/api/progress/client/:client_id?exercise_id=uuid` | Propio cliente o staff de su gym | Progreso de un cliente (query opcional `exercise_id`) |
 
 ---
 

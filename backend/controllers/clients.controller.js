@@ -1,4 +1,5 @@
 import sql from "../config/db.js";
+import { isStaffOfGym } from "../utils/access.js";
 
 // Obtener todos los clientes de un gym (admin o trainer del mismo gym)
 export const getClients = async (req, res) => {
@@ -48,7 +49,7 @@ export const getClientById = async (req, res) => {
       return res.status(404).json({ message: "Cliente no encontrado" });
     }
     const row = result[0];
-    if (["admin", "trainer"].includes(req.user.role) && row.gym_id !== req.user.gym_id) {
+    if (req.user.role !== "client" && !isStaffOfGym(req.user, row.gym_id)) {
       return res.status(403).json({ message: "Acceso denegado" });
     }
     res.json(row);

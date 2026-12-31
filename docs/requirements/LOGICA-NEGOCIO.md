@@ -93,10 +93,10 @@ Las relaciones y cascadas (por ejemplo borrado de gym → usuarios y perfiles) e
 - **Crear ejercicio:** Cualquier usuario autenticado. Se guarda created_by = user.id y gym_id = user.gym_id (null si independiente).
 - **Editar ejercicio:** Solo el creador, o admin/trainer del mismo gym dueño del ejercicio.
 - **Eliminar ejercicio:** Solo el creador, o admin del mismo gym dueño del ejercicio.
-- **Rutinas:** Pueden ser de un gym (`gym_id` + opcional `trainer_id`) o “independientes” (sin gym, por ejemplo trainer/cliente sin sede). Quien crea la rutina puede enviar `exercises` (array de `exercise_id`, sets, reps, suggested_weight) para crearla ya con ejercicios.
+- **Rutinas:** Pueden ser de un gym (`gym_id` + opcional `trainer_id`) o “independientes” (sin gym, por ejemplo trainer/cliente sin sede). Quien crea la rutina puede enviar `exercises` (array de `exercise_id`, sets, reps, suggested_weight) para crearla ya con ejercicios. Solo admin o trainer pueden asignar en `trainer_id` a otra persona, que debe ser admin o trainer de su gym.
 - **Asignar rutina a cliente:** Solo **admin o trainer** del mismo gym. No se puede asignar la misma rutina dos veces al mismo cliente (evitar duplicados).
 - **Ver rutinas:** Un cliente ve “mis rutinas” (asignadas a él o creadas por él si es independiente). Admin/trainer ven rutinas del gym y pueden ver rutinas asignadas a un cliente (mismo gym o propio cliente).
-- **Añadir/quitar ejercicios de una rutina:** Solo quien tenga permiso sobre esa rutina (mismo gym); el ID en la ruta de “quitar” es el de `routine_exercises`, no el del catálogo de ejercicios.
+- **Añadir/quitar ejercicios de una rutina:** Admin o trainer del gym de la rutina, o quien la creó (con o sin gym); el ID en la ruta de “quitar” es el de `routine_exercises`, no el del catálogo de ejercicios.
 
 ### 4.6 Asistencia
 

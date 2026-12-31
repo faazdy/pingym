@@ -47,6 +47,14 @@ export const createRoutine = async (req, res) => {
     }
     const effectiveTrainerId = gym_id ? (trainer_id || req.user.id) : req.user.id;
 
+    // El trainer_id puede editar la rutina: solo el staff puede ceder ese permiso, y dentro de su gym
+    if (effectiveTrainerId !== req.user.id) {
+      const [trainer] = await sql`SELECT role, gym_id FROM users WHERE id = ${effectiveTrainerId}`;
+      if (!isStaffOfGym(req.user, gym_id) || !trainer || !isStaffOfGym(trainer, gym_id)) {
+        return res.status(403).json({ message: "Acceso denegado" });
+      }
+    }
+
     const routine = await sql`
       INSERT INTO routines (gym_id, name, description, trainer_id)
       VALUES (${gym_id}, ${name}, ${description || null}, ${effectiveTrainerId})

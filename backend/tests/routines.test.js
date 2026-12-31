@@ -11,6 +11,39 @@ const NEEDS_GYM = "Acceso denegado. Recurso solo para usuarios vinculados a un g
 
 const link = (routine_id, client_id) => ({ routine_id, client_id });
 
+describe("S11: create routine", () => {
+  const create = (user, trainer) =>
+    ["POST", "/api/routines", user, { name: "New", trainer_id: trainer && ids[trainer] }];
+
+  const denied = [
+    ["a client naming a user of another gym", create(users.clientA, "clientB")],
+    ["a client naming a trainer of the own gym", create(users.clientA, "trainerA")],
+    ["an admin naming a trainer of another gym", create(users.adminA, "trainerB")],
+    ["an admin naming a client", create(users.adminA, "clientA")],
+  ];
+  for (const [name, call] of denied) {
+    test(`is denied for ${name}`, async () => {
+      await assertDenied(call, 403, DENIED);
+    });
+  }
+
+  // [nombre, petición, trainer_id guardado]
+  const allowed = [
+    ["an admin naming a trainer of the own gym", create(users.adminA, "trainerA"), ids.trainerA],
+    ["a client naming themselves", create(users.clientA, "clientA"), ids.clientA],
+    ["a client without trainer_id", create(users.clientA), ids.clientA],
+    ["an independent user", create(users.soloOne, "soloOne"), ids.soloOne],
+  ];
+  for (const [name, call, trainer_id] of allowed) {
+    test(`is allowed for ${name}`, async () => {
+      const response = await request(...call);
+
+      assert.equal(response.status, 201);
+      assert.equal((await rows("routines", { name: "New", trainer_id })).length, 1);
+    });
+  }
+});
+
 describe("S9: assign routine", () => {
   const assign = (user, routine, profile) =>
     ["POST", "/api/routines/assign", user, link(routine, profile)];

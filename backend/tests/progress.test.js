@@ -7,7 +7,6 @@ useTestApp();
 
 const DENIED = "Acceso denegado";
 const OWN_DATA_ONLY = "Solo puedes acceder a tus propios datos";
-const OWN_PROGRESS_ONLY = "Solo puedes registrar tu propio progreso";
 
 const record = (user, client_id) =>
   ["POST", "/api/progress", user, { client_id, exercise_id: ids.exercise, weight: 60, reps: 6 }];
@@ -17,8 +16,8 @@ const read = (user, profile, query = "") =>
 describe("S13: progress access denied", () => {
   // [nombre, usuario, perfil, mensaje al escribir, mensaje al leer]
   const cases = [
-    ["another client", users.clientB, ids.profileA, OWN_PROGRESS_ONLY, OWN_DATA_ONLY],
-    ["another independent user", users.soloTwo, ids.profileSoloOne, OWN_PROGRESS_ONLY, OWN_DATA_ONLY],
+    ["another client", users.clientB, ids.profileA, OWN_DATA_ONLY, OWN_DATA_ONLY],
+    ["another independent user", users.soloTwo, ids.profileSoloOne, OWN_DATA_ONLY, OWN_DATA_ONLY],
     ["an admin of another gym", users.adminB, ids.profileA, DENIED, DENIED],
     ["a trainer of another gym", users.trainerB, ids.profileA, DENIED, DENIED],
     ["a gym admin on an independent client", users.adminA, ids.profileSoloOne, DENIED, DENIED],
