@@ -9,10 +9,14 @@ export const requireNewAccount = (body) => {
   return account;
 };
 
-/** Hay correos antiguos con mayúsculas: se comparan sin distinguirlas. */
+/**
+ * Hay correos antiguos con mayúsculas: se comparan sin distinguirlas.
+ * Al editar se indica la propia cuenta, que siempre puede conservar el correo que ya tiene.
+ */
 export const assertEmailIsFree = async (tx, email, ownUserId = null) => {
   const [existing] = await tx`
     SELECT id FROM users WHERE LOWER(email) = LOWER(${email}) AND id IS DISTINCT FROM ${ownUserId}
+      AND NOT EXISTS (SELECT 1 FROM users own WHERE own.id = ${ownUserId} AND own.email = ${email})
   `;
   if (existing) throw new RequestError(409, "El email ya está registrado");
 };

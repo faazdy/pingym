@@ -1,6 +1,7 @@
 import sql from "../config/db.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import { assertEmailIsFree } from "../utils/accountCreation.js";
 import { deleteAccount } from "../utils/accountDeletion.js";
 import { sendError } from "../utils/requestError.js";
 
@@ -18,7 +19,7 @@ export const register = async (req, res) => {
     }
 
     // Validar email duplicado
-    const existing = await sql`SELECT id FROM users WHERE email = ${email}`;
+    const existing = await sql`SELECT id FROM users WHERE LOWER(email) = LOWER(${email})`;
     if (existing.length > 0) {
       return res.status(409).json({ message: "El email ya está registrado" });
     }
@@ -113,7 +114,7 @@ export const registerUser = async (req, res) => {
         .json({ message: "Rol inválido. Solo se permite trainer o client" });
     }
 
-    const existing = await sql`SELECT id FROM users WHERE email = ${email}`;
+    const existing = await sql`SELECT id FROM users WHERE LOWER(email) = LOWER(${email})`;
     if (existing.length > 0) {
       return res.status(409).json({ message: "El email ya está registrado" });
     }
@@ -259,6 +260,7 @@ export const updateUser = async (req, res) => {
   try {
     const { id_user } = req.params;
     const { name, email } = req.body;
+    await assertEmailIsFree(sql, email, id_user);
 
     const result = await sql`
       UPDATE users
@@ -273,7 +275,7 @@ export const updateUser = async (req, res) => {
 
     res.json(result[0]);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    sendError(res, err);
   }
 };
 

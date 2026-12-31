@@ -93,7 +93,7 @@ export const updateUser = async (req, res) => {
 
       const account = parseAccount({ name, email });
       if (account.error) throw new RequestError(400, account.error);
-      if (account.email !== user.email) await assertEmailIsFree(tx, account.email, user.id);
+      await assertEmailIsFree(tx, account.email, user.id);
 
       if (role !== user.role || gym_id !== user.gym_id) {
         await validateMembership(tx, { role, gym_id });

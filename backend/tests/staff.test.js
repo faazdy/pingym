@@ -229,6 +229,27 @@ describe("Posts", () => {
   });
 });
 
+describe("An email that only differs in case is already taken", () => {
+  const account = { name: "New", email: "CLIENTB@test.local", password: "secret-password" };
+  const calls = [
+    ["public registration", ["POST", "/api/auth/register", {}, account]],
+    ["registration by an admin", ["POST", "/api/auth/register-user", users.adminA, { ...account, role: "client" }]],
+    ["a new trainer", ["POST", "/api/trainers", users.adminA, account]],
+    ["editing a trainer", ["PUT", `/api/trainers/${ids.trainerA}`, users.adminA, account]],
+    ["editing a client", ["PUT", `/api/clients/detail/${ids.profileA}`, users.adminA, { ...account, phone: "", address: "", eps: "", emergency_contact: "" }]],
+    ["editing a user", ["PUT", `/api/auth/user/${ids.clientA}`, users.adminA, account]],
+  ];
+  for (const [name, call] of calls) {
+    test(name, () => assertDenied(call, 409, "El email ya está registrado"));
+  }
+
+  test("but an account can keep or recase its own email", async () => {
+    const edit = (email) => request("PUT", `/api/trainers/${ids.trainerA}`, users.adminA, { name: "T", email });
+    assert.equal((await edit("trainerA@test.local")).status, 200);
+    assert.equal((await edit("trainera@test.local")).status, 200);
+  });
+});
+
 describe("Delete something in use", () => {
   test("a plan given to a client is kept", async () => {
     await assertDenied(["DELETE", `/api/memberships/${ids.membershipA}`, users.adminA], 409, "No se puede eliminar: hay clientes que tienen o tuvieron este plan");

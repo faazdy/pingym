@@ -1,7 +1,7 @@
 import sql from "../config/db.js";
 import bcrypt from "bcrypt";
+import { assertEmailIsFree } from "../utils/accountCreation.js";
 import { deleteAccount } from "../utils/accountDeletion.js";
-import { isDuplicate } from "../utils/dbErrors.js";
 import { sendError } from "../utils/requestError.js";
 
 // Listar trainers del gym
@@ -30,7 +30,7 @@ export const registerTrainer = async (req, res) => {
       return res.status(400).json({ message: "Nombre, email y contraseña son requeridos" });
     }
 
-    const existing = await sql`SELECT id FROM users WHERE email = ${email}`;
+    const existing = await sql`SELECT id FROM users WHERE LOWER(email) = LOWER(${email})`;
     if (existing.length > 0) {
       return res.status(409).json({ message: "El email ya está registrado" });
     }
@@ -55,6 +55,7 @@ export const updateTrainer = async (req, res) => {
     const { id } = req.params;
     const { name, email } = req.body;
     const gym_id = req.user.gym_id;
+    await assertEmailIsFree(sql, email, id);
 
     const result = await sql`
       UPDATE users
@@ -69,10 +70,7 @@ export const updateTrainer = async (req, res) => {
 
     res.json(result[0]);
   } catch (err) {
-    if (isDuplicate(err)) {
-      return res.status(409).json({ message: "El email ya está registrado" });
-    }
-    res.status(500).json({ error: err.message });
+    sendError(res, err);
   }
 };
 

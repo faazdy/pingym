@@ -1,8 +1,8 @@
 import sql from "../config/db.js";
 import { isStaffOfGym } from "../utils/access.js";
 import { parseAccount } from "../utils/account.js";
+import { assertEmailIsFree } from "../utils/accountCreation.js";
 import { deleteAccount } from "../utils/accountDeletion.js";
-import { isDuplicate } from "../utils/dbErrors.js";
 import { sendError } from "../utils/requestError.js";
 
 // Obtener todos los clientes de un gym (admin o trainer del mismo gym)
@@ -95,6 +95,7 @@ export const updateClient = async (req, res) => {
         RETURNING *
       `;
       if (profile && account.name) {
+        await assertEmailIsFree(tx, account.email, profile.user_id);
         await tx`
           UPDATE users SET name = ${account.name}, email = ${account.email}
           WHERE id = ${profile.user_id}
@@ -109,10 +110,7 @@ export const updateClient = async (req, res) => {
 
     res.json(updated);
   } catch (error) {
-    if (isDuplicate(error)) {
-      return res.status(409).json({ message: "El email ya está registrado" });
-    }
-    res.status(500).json({ error: error.message });
+    sendError(res, error);
   }
 };
 
