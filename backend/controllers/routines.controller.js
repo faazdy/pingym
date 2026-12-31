@@ -273,6 +273,9 @@ export const updateRoutine = async (req, res) => {
     if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({ message: "Nombre de rutina es requerido" });
     }
+    if (description != null && typeof description !== "string") {
+      return res.status(400).json({ message: "La descripción debe ser texto" });
+    }
 
     const [routine] = await sql`SELECT gym_id, trainer_id FROM routines WHERE id = ${routine_id}`;
     if (!routine) {
@@ -287,6 +290,10 @@ export const updateRoutine = async (req, res) => {
       WHERE id = ${routine_id}
       RETURNING *
     `;
+    // Otra petición pudo borrarla después de la comprobación
+    if (!updated) {
+      return res.status(404).json({ message: "Rutina no encontrada" });
+    }
     res.json(updated);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -308,7 +315,7 @@ export const deleteRoutine = async (req, res) => {
     await sql`DELETE FROM routines WHERE id = ${routine_id}`;
     res.json({ message: "Rutina eliminada" });
   } catch (error) {
-    if (error.code === FOREIGN_KEY_VIOLATION) {
+    if (error.code === FOREIGN_KEY_VIOLATION && error.table_name === "client_routines") {
       return res.status(409).json({
         message: "La rutina está asignada a un cliente. Quita la asignación antes de eliminarla",
       });

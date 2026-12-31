@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { assertDenied, request, rows, useTestApp } from "./helpers/app.js";
+import { assertDenied, request, rows, sql, useTestApp } from "./helpers/app.js";
 import { ids, users } from "./helpers/fixtures.js";
 
 useTestApp();
@@ -246,8 +246,30 @@ describe("S24: update routine", () => {
     });
   }
 
+  test("rejects a description that is not text", async () => {
+    const body = { name: "Renamed", description: { a: 1 } };
+    await assertDenied(update(users.clientA, ids.routineOfClientA, body), 400, "La descripción debe ser texto");
+  });
+
   test("responds 404 for an unknown routine", async () => {
     await assertDenied(update(users.adminA, ids.gymA), 404, "Rutina no encontrada");
+  });
+
+  test("responds 404 when the routine is deleted at the same time", async () => {
+    let pending;
+    await sql.begin(async (tx) => {
+      await tx`DELETE FROM routines WHERE id = ${ids.routineOfClientA}`;
+      pending = request(...update(users.clientA, ids.routineOfClientA));
+      // Se confirma el borrado cuando el UPDATE ya está esperando el bloqueo
+      let waiting = false;
+      for (let attempt = 0; attempt < 100 && !waiting; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        [{ waiting }] = await tx`SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted) AS waiting`;
+      }
+      assert.ok(waiting, "the update did not reach the lock");
+    });
+
+    assert.deepEqual(await pending, { status: 404, body: { message: "Rutina no encontrada" } });
   });
 });
 
