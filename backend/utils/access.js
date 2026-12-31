@@ -1,4 +1,5 @@
 import sql from "../config/db.js";
+import { isUuid } from "./isUuid.js";
 
 // Admin o trainer del gym indicado. Un gym_id nulo nunca concede acceso.
 export const isStaffOfGym = (user, gymId) =>
@@ -22,4 +23,23 @@ export const getClientAccessError = async (user, clientId) => {
     return { status: 403, message: "Acceso denegado" };
   }
   return null;
+};
+
+// Ejercicios visibles (tabla con alias e): globales, propios o de su gym.
+// En SQL un gym_id nulo nunca es igual a otro nulo.
+export const visibleExercises = ({ id, gym_id }) => sql`(
+  e.created_by = ${id}
+  OR e.gym_id = ${gym_id ?? null}
+  OR (e.created_by IS NULL AND e.gym_id IS NULL)
+)`;
+
+// true si todos los ids existen y el usuario los puede ver (admite repetidos)
+export const canUseExercises = async (user, exerciseIds) => {
+  if (!exerciseIds.every(isUuid)) return false;
+  const unique = [...new Set(exerciseIds.map((id) => id.toLowerCase()))];
+  const found = await sql`
+    SELECT e.id FROM exercises e
+    WHERE e.id IN ${sql(unique)} AND ${visibleExercises(user)}
+  `;
+  return found.length === unique.length;
 };

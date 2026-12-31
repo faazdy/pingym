@@ -87,9 +87,11 @@ Las relaciones y cascadas (por ejemplo borrado de gym → usuarios y perfiles) e
 ### 4.5 Rutinas y ejercicios
 
 - **Ejercicios (modelo de propiedad):** Cada ejercicio pertenece a un **creador** (created_by) y opcionalmente a un **gym** (gym_id). Reglas de visibilidad:
-  - Admin / trainer de gym → ejercicios del gym + los creados por él.
-  - Cliente vinculado a gym → ejercicios del gym + los creados por él.
-  - Cliente independiente → solo los ejercicios creados por él mismo.
+  - Admin / trainer de gym → globales + ejercicios del gym + los creados por él.
+  - Cliente vinculado a gym → globales + ejercicios del gym + los creados por él.
+  - Cliente independiente → globales + los creados por él mismo. No tener gym no da acceso a ejercicios de otros usuarios sin gym.
+- **Ejercicios globales:** Los que no tienen created_by ni gym_id; los ven todos los usuarios.
+- **Usar un ejercicio:** Solo se puede añadir a una rutina (al crearla o después) o registrar progreso sobre un ejercicio visible para quien hace la petición. Si algún ejercicio no es válido, no se guarda nada.
 - **Crear ejercicio:** Cualquier usuario autenticado. Se guarda created_by = user.id y gym_id = user.gym_id (null si independiente).
 - **Editar ejercicio:** Solo el creador, o admin/trainer del mismo gym dueño del ejercicio.
 - **Eliminar ejercicio:** Solo el creador, o admin del mismo gym dueño del ejercicio.
@@ -97,6 +99,7 @@ Las relaciones y cascadas (por ejemplo borrado de gym → usuarios y perfiles) e
 - **Asignar rutina a cliente:** Solo **admin o trainer** del mismo gym. No se puede asignar la misma rutina dos veces al mismo cliente (evitar duplicados).
 - **Ver rutinas:** Un cliente ve “mis rutinas” (asignadas a él o creadas por él si es independiente). Admin/trainer ven rutinas del gym y pueden ver rutinas asignadas a un cliente (mismo gym o propio cliente).
 - **Añadir/quitar ejercicios de una rutina:** Admin o trainer del gym de la rutina, o quien la creó (con o sin gym); el ID en la ruta de “quitar” es el de `routine_exercises`, no el del catálogo de ejercicios.
+- **Último progreso en la rutina:** Al ver los ejercicios de una rutina, cada cliente ve su último peso y reps registrados en cada ejercicio.
 
 ### 4.6 Asistencia
 
@@ -116,7 +119,9 @@ Las relaciones y cascadas (por ejemplo borrado de gym → usuarios y perfiles) e
 ### 4.8 Progreso (exercise_progress)
 
 - **Registrar progreso:** Cualquier usuario autenticado puede registrar, pero un **cliente** solo puede registrar progreso para su propio `client_id`; admin/trainer pueden registrar para cualquier cliente de su gym.
-- Se requiere al menos `weight` o `reps` (o ambos); `client_id` y `exercise_id` obligatorios.
+- **Un registro por ejercicio:** En cada sesión se guarda un registro por ejercicio, con `client_id` y `exercise_id` obligatorios; el ejercicio debe ser visible para quien registra.
+- Se requiere al menos `weight` o `reps` (o ambos). `weight` es un número >= 0 y `reps` un entero >= 0.
+- **Corregir y borrar:** El propio cliente o el staff de su gym pueden corregir `weight` y `reps` de un registro (el valor no enviado se conserva) o borrarlo.
 - **Consultar progreso:** Admin o trainer del gym pueden ver el progreso de cualquier cliente del gym; un cliente solo el suyo. Opcionalmente se filtra por `exercise_id`.
 
 ### 4.9 Posts (anuncios del gym)

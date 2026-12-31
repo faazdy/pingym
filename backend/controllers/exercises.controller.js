@@ -1,32 +1,16 @@
 import sql from "../config/db.js";
+import { visibleExercises } from "../utils/access.js";
 
-// ─── Visibilidad: ejercicios del gym del usuario + los propios ───────────────
+// ─── Catálogo visible: globales, propios y del gym ───────────────────────────
 export const getExercises = async (req, res) => {
   try {
-    const { id: userId, gym_id } = req.user;
-
-    let result;
-    if (gym_id) {
-      result = await sql`
-        SELECT e.*, u.name AS created_by_name
-        FROM exercises e
-        LEFT JOIN users u ON e.created_by = u.id
-        WHERE e.gym_id = ${gym_id}
-          OR e.created_by = ${userId}
-          OR (e.created_by IS NULL AND e.gym_id IS NULL)  -- ← ejercicios globales
-        ORDER BY e.muscle_group, e.name
-      `;
-    } else {
-      result = await sql`
-        SELECT e.*, u.name AS created_by_name
-        FROM exercises e
-        LEFT JOIN users u ON e.created_by = u.id
-        WHERE e.created_by = ${userId}
-          OR (e.created_by IS NULL AND e.gym_id IS NULL)  -- ← ejercicios globales
-        ORDER BY e.muscle_group, e.name
-      `;
-    }
-
+    const result = await sql`
+      SELECT e.*, u.name AS created_by_name
+      FROM exercises e
+      LEFT JOIN users u ON e.created_by = u.id
+      WHERE ${visibleExercises(req.user)}
+      ORDER BY e.muscle_group, e.name
+    `;
     res.json(result);
   } catch (error) {
     res.status(500).json({ error: error.message });

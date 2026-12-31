@@ -1,5 +1,5 @@
 import sql from "../config/db.js";
-import { getClientAccessError, isStaffOfGym } from "../utils/access.js";
+import { canUseExercises, getClientAccessError, isStaffOfGym } from "../utils/access.js";
 
 // Puede editar los ejercicios: staff del gym de la rutina o su creador.
 const canEditRoutine = (user, routine) =>
@@ -16,6 +16,14 @@ const getAssignmentError = async (user, routineId, clientId) => {
   }
   return null;
 };
+
+const EXERCISE_NOT_FOUND = { message: "Ejercicio no encontrado" };
+
+const insertRoutineExercise = (db, routineId, { exercise_id, sets, reps, suggested_weight }) => db`
+  INSERT INTO routine_exercises (routine_id, exercise_id, sets, reps, suggested_weight)
+  VALUES (${routineId}, ${exercise_id}, ${sets ?? null}, ${reps ?? null}, ${suggested_weight ?? null})
+  RETURNING *
+`;
 
 // Listar rutinas de un gym (admin o trainer del mismo gym)
 export const getRoutinesByGym = async (req, res) => {
@@ -55,26 +63,24 @@ export const createRoutine = async (req, res) => {
       }
     }
 
-    const routine = await sql`
-      INSERT INTO routines (gym_id, name, description, trainer_id)
-      VALUES (${gym_id}, ${name}, ${description || null}, ${effectiveTrainerId})
-      RETURNING *
-    `;
-    const routineId = routine[0].id;
-
-    if (Array.isArray(exercises) && exercises.length > 0) {
-      for (const ex of exercises) {
-        await sql`
-          INSERT INTO routine_exercises (routine_id, exercise_id, sets, reps, suggested_weight)
-          VALUES (${routineId}, ${ex.exercise_id}, ${ex.sets ?? null}, ${ex.reps ?? null}, ${ex.suggested_weight ?? null})
-        `;
-      }
+    const items = Array.isArray(exercises) ? exercises : [];
+    if (!(await canUseExercises(req.user, items.map((item) => item?.exercise_id)))) {
+      return res.status(404).json(EXERCISE_NOT_FOUND);
     }
 
-    const full = await sql`
-      SELECT * FROM routines WHERE id = ${routineId}
-    `;
-    res.status(201).json(full[0]);
+    // La rutina y sus ejercicios se guardan juntos o no se guarda nada
+    const routine = await sql.begin(async (tx) => {
+      const [created] = await tx`
+        INSERT INTO routines (gym_id, name, description, trainer_id)
+        VALUES (${gym_id}, ${name}, ${description || null}, ${effectiveTrainerId})
+        RETURNING *
+      `;
+      for (const item of items) {
+        await insertRoutineExercise(tx, created.id, item);
+      }
+      return created;
+    });
+    res.status(201).json(routine);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -96,10 +102,19 @@ export const getRoutineExercises = async (req, res) => {
     if (!canAccess) {
       return res.status(403).json({ message: "No puedes ver esta rutina" });
     }
+    // last_*: último registro del propio cliente; con client_id nulo no hay coincidencias
     const result = await sql`
-      SELECT re.*, e.name as exercise_name, e.muscle_group, e.description as exercise_description
+      SELECT re.*, e.name as exercise_name, e.muscle_group, e.description as exercise_description,
+        last.weight as last_weight, last.reps as last_reps, last.created_at as last_recorded_at
       FROM routine_exercises re
       JOIN exercises e ON re.exercise_id = e.id
+      LEFT JOIN LATERAL (
+        SELECT ep.weight, ep.reps, ep.created_at
+        FROM exercise_progress ep
+        WHERE ep.client_id = ${req.user.client_profile_id ?? null} AND ep.exercise_id = re.exercise_id
+        ORDER BY ep.created_at DESC, ep.id DESC
+        LIMIT 1
+      ) last ON TRUE
       WHERE re.routine_id = ${routine_id}
       ORDER BY re.id
     `;
@@ -191,7 +206,7 @@ export const getMyRoutines = async (req, res) => {
 export const addExerciseToRoutine = async (req, res) => {
   try {
     const { routine_id } = req.params;
-    const { exercise_id, sets, reps, suggested_weight } = req.body;
+    const { exercise_id } = req.body;
 
     if (!exercise_id) {
       return res.status(400).json({ message: "exercise_id es requerido" });
@@ -205,12 +220,12 @@ export const addExerciseToRoutine = async (req, res) => {
       return res.status(403).json({ message: "Acceso denegado" });
     }
 
-    const result = await sql`
-      INSERT INTO routine_exercises (routine_id, exercise_id, sets, reps, suggested_weight)
-      VALUES (${routine_id}, ${exercise_id}, ${sets ?? null}, ${reps ?? null}, ${suggested_weight ?? null})
-      RETURNING *
-    `;
-    res.status(201).json(result[0]);
+    if (!(await canUseExercises(req.user, [exercise_id]))) {
+      return res.status(404).json(EXERCISE_NOT_FOUND);
+    }
+
+    const [created] = await insertRoutineExercise(sql, routine_id, req.body);
+    res.status(201).json(created);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -240,38 +255,6 @@ export const removeExerciseFromRoutine = async (req, res) => {
     }
 
     res.json({ message: "Ejercicio eliminado" });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-};
-
-// Listar ejercicios disponibles para el usuario autenticado (con ownership)
-// — Misma lógica que exercises.controller.js getExercises —
-export const getExercises = async (req, res) => {
-  try {
-    const { id: userId, gym_id } = req.user;
-
-    let result;
-    if (gym_id) {
-      result = await sql`
-        SELECT e.*, u.name AS created_by_name
-        FROM exercises e
-        LEFT JOIN users u ON e.created_by = u.id
-        WHERE e.gym_id = ${gym_id}
-           OR e.created_by = ${userId}
-        ORDER BY e.muscle_group, e.name
-      `;
-    } else {
-      result = await sql`
-        SELECT e.*, u.name AS created_by_name
-        FROM exercises e
-        LEFT JOIN users u ON e.created_by = u.id
-        WHERE e.created_by = ${userId}
-        ORDER BY e.muscle_group, e.name
-      `;
-    }
-
-    res.json(result);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

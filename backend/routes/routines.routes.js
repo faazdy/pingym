@@ -12,7 +12,7 @@ import {
   unassignRoutineFromClient
 } from "../controllers/routines.controller.js";
 import { verifyToken, isAdminOrTrainer, requireGym, requireGymOrOwnClient } from "../middleware/auth.middleware.js";
-import { getExercises } from "../controllers/routines.controller.js";
+import { getExercises } from "../controllers/exercises.controller.js";
 
 const router = Router();
 

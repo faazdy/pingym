@@ -334,9 +334,9 @@ Los usuarios de gym y los usuarios independientes pueden gestionar rutinas. Un u
 |--------|------|------|-------------|
 | GET | `/api/routines/gym/:gym_id` | Admin/Trainer + gym | Rutinas del gym |
 | GET | `/api/routines/my` | JWT | Mis rutinas (asignadas a mí o creadas por mí) |
-| GET | `/api/routines/exercises` | JWT | Ejercicios disponibles para el usuario (del gym + propios) |
-| POST | `/api/routines` | JWT | Crear rutina. Body: `name`, `description?`, `trainer_id?`, `exercises?` (array `{ exercise_id, sets?, reps?, suggested_weight? }`). Solo el staff puede indicar en `trainer_id` a otra persona, que debe ser staff de su gym |
-| GET | `/api/routines/:routine_id/exercises` | JWT | Ejercicios de una rutina (con acceso válido) |
+| GET | `/api/routines/exercises` | JWT | Igual que `GET /api/exercises` (globales, propios y del gym) |
+| POST | `/api/routines` | JWT | Crear rutina. Body: `name`, `description?`, `trainer_id?`, `exercises?` (array `{ exercise_id, sets?, reps?, suggested_weight? }`). Solo el staff puede indicar en `trainer_id` a otra persona, que debe ser staff de su gym. La rutina y sus ejercicios se guardan en una sola transacción |
+| GET | `/api/routines/:routine_id/exercises` | JWT | Ejercicios de una rutina (con acceso válido), con el último progreso propio |
 | POST | `/api/routines/assign` | Admin/Trainer + gym | Asignar rutina a cliente. Body: `client_id`, `routine_id` |
 | DELETE | `/api/routines/unassign` | Admin/Trainer | Desasignar rutina de cliente. Body: `client_id`, `routine_id` |
 | GET | `/api/routines/client/:client_id` | JWT + gym | Rutinas asignadas a un cliente |
@@ -348,6 +348,29 @@ Los usuarios de gym y los usuarios independientes pueden gestionar rutinas. Un u
 
 - Rutinas de gym: solo usuarios del mismo gym.
 - Rutinas independientes (`gym_id = null`): solo el usuario que las creó (`trainer_id === user.id`) o clientes que las tienen asignadas.
+
+**Ejercicios no visibles:** `POST /api/routines` y `POST /api/routines/:routine_id/exercises` responden 404 `{ "message": "Ejercicio no encontrado" }`, sin guardar nada, si algún `exercise_id` no existe o el usuario no puede verlo (ver [Exercises](#exercises----apiexercises)). Los errores 400 y los de la rutina (404/403) se informan antes.
+
+**Último progreso — `GET /api/routines/:routine_id/exercises`:** cada fila incluye `last_weight`, `last_reps` y `last_recorded_at`, tomados del registro más reciente del propio cliente en ese ejercicio. Son `null` si no hay registros o el usuario no tiene perfil de cliente (staff). `last_weight` llega como texto (columna `NUMERIC`), igual que `weight` en el historial de progreso.
+
+```json
+[
+  {
+    "id": "...",
+    "routine_id": "...",
+    "exercise_id": "...",
+    "sets": 4,
+    "reps": 10,
+    "suggested_weight": "40",
+    "exercise_name": "Sentadilla",
+    "muscle_group": "Piernas",
+    "exercise_description": "...",
+    "last_weight": "42.5",
+    "last_reps": 8,
+    "last_recorded_at": "2026-12-30T15:04:05.000Z"
+  }
+]
+```
 
 ---
 
@@ -378,8 +401,20 @@ Los usuarios de gym y los usuarios independientes pueden gestionar rutinas. Un u
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| POST | `/api/progress` | JWT | Registrar progreso. Body: `client_id`, `exercise_id`, `weight?`, `reps?`. Cliente solo su propio `client_id` |
+| POST | `/api/progress` | JWT | Registrar progreso. Un registro por ejercicio. Body: `client_id`, `exercise_id`, `weight?`, `reps?`. Cliente solo su propio `client_id`. Devuelve 201 con el registro |
 | GET | `/api/progress/client/:client_id?exercise_id=uuid` | Propio cliente o staff de su gym | Progreso de un cliente (query opcional `exercise_id`) |
+| PUT | `/api/progress/:id` | Propio cliente o staff de su gym | Corregir un registro. Body: `weight?`, `reps?`; el campo que no se envía (o llega `null`) se conserva. Devuelve 200 con el registro |
+| DELETE | `/api/progress/:id` | Propio cliente o staff de su gym | Borrar un registro. Devuelve 200 `{ "message": "Registro eliminado" }` |
+
+**Validación (POST y PUT):** se requiere al menos uno de `weight` (número finito >= 0) o `reps` (entero >= 0). Deben enviarse como números JSON, no como texto. Si no, 400 con `message`.
+
+**Errores:** `POST` responde 404 `Ejercicio no encontrado` si el ejercicio no existe o el usuario no puede verlo. `PUT` y `DELETE` responden 404 `Registro no encontrado` si no existe y 403 si es de otro cliente.
+
+**Registro — ejemplo:** `weight` es texto en las respuestas (columna `NUMERIC`).
+
+```json
+{ "id": "...", "client_id": "...", "exercise_id": "...", "weight": "42.5", "reps": 8, "created_at": "..." }
+```
 
 ---
 
