@@ -3,9 +3,9 @@ import { computed, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "../../stores/auth.store";
 import { useToast } from "../../composables/useToast";
-import AppDialog from "./AppDialog.vue";
-import AppIcon from "./AppIcon.vue";
-import BrandLogo from "./BrandLogo.vue";
+import AppDialog from "../shared/AppDialog.vue";
+import AppIcon from "../shared/AppIcon.vue";
+import BrandLogo from "../shared/BrandLogo.vue";
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -40,7 +40,7 @@ const logout = () => {
 </script>
 
 <template>
-  <div class="client-theme shell">
+  <div class="ui-theme shell">
     <aside class="sidebar">
       <div class="sidebar__brand">
         <BrandLogo :size="40" />
@@ -68,7 +68,7 @@ const logout = () => {
           <p class="sidebar__user-name" :title="userName">{{ userName }}</p>
           <p class="sidebar__sub">Cliente</p>
         </div>
-        <button type="button" class="client-icon-btn" aria-label="Cerrar sesión" @click="logout">
+        <button type="button" class="ui-icon-btn" aria-label="Cerrar sesión" @click="logout">
           <AppIcon name="logout" :size="20" />
         </button>
       </div>
@@ -102,10 +102,10 @@ const logout = () => {
 
     <AppDialog v-if="showAccount" title="Mi cuenta" @close="showAccount = false">
       <div>
-        <p class="client-row__title">{{ userName }}</p>
-        <p class="client-sub">{{ auth.user?.email }}</p>
+        <p class="ui-row__title">{{ userName }}</p>
+        <p class="ui-sub">{{ auth.user?.email }}</p>
       </div>
-      <button type="button" class="client-btn client-btn--light" @click="logout">
+      <button type="button" class="ui-btn ui-btn--light" @click="logout">
         <AppIcon name="logout" :size="20" />Cerrar sesión
       </button>
     </AppDialog>

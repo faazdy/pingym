@@ -31,26 +31,26 @@ async function save() {
 
 <template>
   <AppDialog title="Nuevo ejercicio" @close="emit('close')">
-    <form class="client-form" @submit.prevent="save">
-      <div class="client-field">
+    <form class="ui-form" @submit.prevent="save">
+      <div class="ui-field">
         <label for="exercise-name">Nombre</label>
-        <input id="exercise-name" v-model.trim="form.name" class="client-input" placeholder="Ej.: Press de banca" required />
+        <input id="exercise-name" v-model.trim="form.name" class="ui-input" placeholder="Ej.: Press de banca" required />
       </div>
-      <div class="client-field">
+      <div class="ui-field">
         <label for="exercise-group">Grupo muscular</label>
-        <select id="exercise-group" v-model="form.muscle_group" class="client-input">
+        <select id="exercise-group" v-model="form.muscle_group" class="ui-input">
           <option value="">Sin grupo</option>
           <option v-for="group in MUSCLE_GROUPS" :key="group">{{ group }}</option>
         </select>
       </div>
-      <div class="client-field">
+      <div class="ui-field">
         <label for="exercise-description">Descripción (opcional)</label>
-        <textarea id="exercise-description" v-model.trim="form.description" class="client-input" rows="2" />
+        <textarea id="exercise-description" v-model.trim="form.description" class="ui-input" rows="2" />
       </div>
-      <p v-if="error" class="client-error" role="alert">{{ error }}</p>
-      <div class="client-actions">
-        <button type="submit" class="client-btn" :disabled="saving">Crear ejercicio</button>
-        <button type="button" class="client-btn client-btn--text" @click="emit('close')">Cancelar</button>
+      <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
+      <div class="ui-actions">
+        <button type="submit" class="ui-btn" :disabled="saving">Crear ejercicio</button>
+        <button type="button" class="ui-btn ui-btn--text" @click="emit('close')">Cancelar</button>
       </div>
     </form>
   </AppDialog>

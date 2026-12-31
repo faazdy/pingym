@@ -5,7 +5,7 @@ import { useAuthStore } from "../../stores/auth.store";
 import { useToast } from "../../composables/useToast";
 import { getApiMessage } from "../../utils/apiError";
 import { formatResult } from "../../utils/format";
-import NumberStepper from "./NumberStepper.vue";
+import NumberStepper from "../shared/NumberStepper.vue";
 
 const WEIGHT_STEP = 2.5;
 
@@ -52,15 +52,15 @@ async function save() {
 </script>
 
 <template>
-  <form class="client-form" @submit.prevent="save">
+  <form class="ui-form" @submit.prevent="save">
     <div class="values">
       <NumberStepper v-model="form.weight" label="Peso (kg)" :step="WEIGHT_STEP" />
       <NumberStepper v-model="form.reps" label="Reps" :step="1" integer />
     </div>
-    <p v-if="error" class="client-error" role="alert">{{ error }}</p>
-    <div class="client-actions">
-      <button type="submit" class="client-btn" :disabled="saving">{{ saving ? "Guardando…" : "Guardar" }}</button>
-      <button type="button" class="client-btn client-btn--text" @click="emit('cancel')">Cancelar</button>
+    <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
+    <div class="ui-actions">
+      <button type="submit" class="ui-btn" :disabled="saving">{{ saving ? "Guardando…" : "Guardar" }}</button>
+      <button type="button" class="ui-btn ui-btn--text" @click="emit('cancel')">Cancelar</button>
     </div>
   </form>
 </template>

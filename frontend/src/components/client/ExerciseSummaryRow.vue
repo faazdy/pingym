@@ -14,10 +14,10 @@ const latestReps = computed(() => Number(props.summary.measured[0]?.reps));
 
 <template>
   <li>
-    <RouterLink :to="`/progress/${summary.exerciseId}`" class="client-row summary">
-      <span class="client-row__text">
-        <span class="client-row__title">{{ summary.name }}</span>
-        <span class="client-sub">{{ summary.muscleGroup || "Sin grupo" }} · {{ pluralize(summary.count, "registro", "registros") }}</span>
+    <RouterLink :to="`/progress/${summary.exerciseId}`" class="ui-row summary">
+      <span class="ui-row__text">
+        <span class="ui-row__title">{{ summary.name }}</span>
+        <span class="ui-sub">{{ summary.muscleGroup || "Sin grupo" }} · {{ pluralize(summary.count, "registro", "registros") }}</span>
       </span>
       <Sparkline v-if="summary.values.length > 1" :values="summary.values" />
       <span class="summary__value">

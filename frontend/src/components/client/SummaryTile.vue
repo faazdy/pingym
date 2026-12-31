@@ -1,6 +1,6 @@
 <script setup>
 import { RouterLink } from "vue-router";
-import AppIcon from "./AppIcon.vue";
+import AppIcon from "../shared/AppIcon.vue";
 
 defineProps({
   to: { type: String, required: true },

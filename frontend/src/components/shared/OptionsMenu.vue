@@ -39,7 +39,7 @@ onBeforeUnmount(() => window.removeEventListener("scroll", close, true));
 
 <template>
   <span class="options">
-    <button ref="button" type="button" class="client-icon-btn" :aria-label="label" :aria-expanded="isOpen" :popovertarget="menuId">
+    <button ref="button" type="button" class="ui-icon-btn" :aria-label="label" :aria-expanded="isOpen" :popovertarget="menuId">
       <AppIcon name="more" :stroke-width="3.4" />
     </button>
     <div :id="menuId" ref="menu" popover class="menu" @toggle="onToggle">

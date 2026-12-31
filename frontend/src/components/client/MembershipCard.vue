@@ -21,7 +21,7 @@ const usedDays = computed(() => totalDays.value - daysLeft.value);
       </div>
     </template>
     <template v-else>
-      <p class="client-heading">Sin membresía activa</p>
+      <p class="ui-heading">Sin membresía activa</p>
       <p class="membership__hint">Pide a tu gimnasio que la active o la renueve.</p>
     </template>
   </section>

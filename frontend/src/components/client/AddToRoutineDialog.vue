@@ -2,8 +2,8 @@
 import { ref } from "vue";
 import api from "../../services/api";
 import { getApiMessage } from "../../utils/apiError";
-import AppDialog from "./AppDialog.vue";
-import NumberStepper from "./NumberStepper.vue";
+import AppDialog from "../shared/AppDialog.vue";
+import NumberStepper from "../shared/NumberStepper.vue";
 
 const DEFAULT_SETS = 3;
 const DEFAULT_REPS = 10;
@@ -47,10 +47,10 @@ async function add() {
 
 <template>
   <AppDialog :title="`Agregar ${exercise.name}`" @close="emit('close')">
-    <form class="client-form" @submit.prevent="add">
-      <div class="client-field">
+    <form class="ui-form" @submit.prevent="add">
+      <div class="ui-field">
         <label for="target-routine">Rutina</label>
-        <select id="target-routine" v-model="form.routineId" class="client-input" required>
+        <select id="target-routine" v-model="form.routineId" class="ui-input" required>
           <option v-for="routine in routines" :key="routine.id" :value="routine.id">{{ routine.name }}</option>
         </select>
       </div>
@@ -59,10 +59,10 @@ async function add() {
         <NumberStepper v-model="form.reps" label="Reps" :step="1" integer />
       </div>
       <NumberStepper v-model="form.weight" label="Peso objetivo en kg (opcional)" :step="WEIGHT_STEP" />
-      <p v-if="error" class="client-error" role="alert">{{ error }}</p>
-      <div class="client-actions">
-        <button type="submit" class="client-btn" :disabled="saving">Agregar</button>
-        <button type="button" class="client-btn client-btn--text" @click="emit('close')">Cancelar</button>
+      <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
+      <div class="ui-actions">
+        <button type="submit" class="ui-btn" :disabled="saving">Agregar</button>
+        <button type="button" class="ui-btn ui-btn--text" @click="emit('close')">Cancelar</button>
       </div>
     </form>
   </AppDialog>

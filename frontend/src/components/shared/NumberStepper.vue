@@ -18,12 +18,12 @@ const change = (direction) => {
 </script>
 
 <template>
-  <div class="client-field">
+  <div class="ui-field">
     <label :for="inputId">{{ label }}</label>
     <div class="stepper">
-      <button type="button" class="client-icon-btn" :aria-label="`Bajar ${label}`" @click="change(-1)"><AppIcon name="minus" :size="18" :stroke-width="2.2" /></button>
+      <button type="button" class="ui-icon-btn" :aria-label="`Bajar ${label}`" @click="change(-1)"><AppIcon name="minus" :size="18" :stroke-width="2.2" /></button>
       <input :id="inputId" v-model.number="value" type="number" min="0" :step="integer ? 1 : 'any'" :inputmode="integer ? 'numeric' : 'decimal'" placeholder="0" />
-      <button type="button" class="client-icon-btn" :aria-label="`Subir ${label}`" @click="change(1)"><AppIcon name="plus" :size="18" :stroke-width="2.2" /></button>
+      <button type="button" class="ui-icon-btn" :aria-label="`Subir ${label}`" @click="change(1)"><AppIcon name="plus" :size="18" :stroke-width="2.2" /></button>
     </div>
   </div>
 </template>

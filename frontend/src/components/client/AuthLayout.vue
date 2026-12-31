@@ -1,11 +1,11 @@
 <script setup>
-import BrandLogo from "./BrandLogo.vue";
+import BrandLogo from "../shared/BrandLogo.vue";
 
 defineProps({ title: { type: String, required: true } });
 </script>
 
 <template>
-  <div class="client-theme auth">
+  <div class="ui-theme auth">
     <section class="auth__brand">
       <div class="auth__name"><BrandLogo :size="40" /><span>Pingym</span></div>
       <div class="auth__pitch">
@@ -19,7 +19,7 @@ defineProps({ title: { type: String, required: true } });
       <div class="auth__panel">
         <BrandLogo class="auth__logo" :size="96" alt="Pingüinos de Pingym" />
         <header>
-          <h1 class="client-title">{{ title }}</h1>
+          <h1 class="ui-title">{{ title }}</h1>
           <p class="auth__intro"><slot name="intro" /></p>
         </header>
         <slot />

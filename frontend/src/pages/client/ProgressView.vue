@@ -6,12 +6,12 @@ import { useLoader } from "../../composables/useLoader";
 import { formatResult, formatWeekdayDate, isSameDay } from "../../utils/format";
 import { groupByMuscle } from "../../utils/exercises";
 import { summarizeByExercise } from "../../utils/progress";
-import AppDialog from "../../components/client/AppDialog.vue";
-import AppIcon from "../../components/client/AppIcon.vue";
+import AppDialog from "../../components/shared/AppDialog.vue";
+import AppIcon from "../../components/shared/AppIcon.vue";
 import ClientLayout from "../../components/client/ClientLayout.vue";
 import ExerciseSummaryRow from "../../components/client/ExerciseSummaryRow.vue";
-import LoadState from "../../components/client/LoadState.vue";
-import PageHeader from "../../components/client/PageHeader.vue";
+import LoadState from "../../components/shared/LoadState.vue";
+import PageHeader from "../../components/shared/PageHeader.vue";
 import ProgressForm from "../../components/client/ProgressForm.vue";
 
 const auth = useAuthStore();
@@ -58,14 +58,14 @@ const onSaved = () => {
   <ClientLayout>
     <div class="page">
       <PageHeader title="Progreso">
-        <button type="button" class="client-icon-btn page__create only-mobile" aria-label="Registrar progreso" @click="openForm"><AppIcon name="plus" :stroke-width="2" /></button>
-        <button type="button" class="client-btn only-desktop" @click="openForm"><AppIcon name="plus" :size="18" :stroke-width="2.2" />Registrar progreso</button>
+        <button type="button" class="ui-icon-btn page__create only-mobile" aria-label="Registrar progreso" @click="openForm"><AppIcon name="plus" :stroke-width="2" /></button>
+        <button type="button" class="ui-btn only-desktop" @click="openForm"><AppIcon name="plus" :size="18" :stroke-width="2.2" />Registrar progreso</button>
       </PageHeader>
 
       <LoadState :loading="loading" :error="error" @retry="retry">
-        <div v-if="records.length === 0" class="client-card empty-state">
-          <p class="client-sub">Aún no tienes registros. Anota el peso y las repeticiones de un ejercicio para ver cómo avanzas.</p>
-          <button type="button" class="client-btn" @click="openForm">Registrar progreso</button>
+        <div v-if="records.length === 0" class="ui-card empty-state">
+          <p class="ui-sub">Aún no tienes registros. Anota el peso y las repeticiones de un ejercicio para ver cómo avanzas.</p>
+          <button type="button" class="ui-btn" @click="openForm">Registrar progreso</button>
         </div>
         <template v-else>
           <div class="switch only-mobile" role="group" aria-label="Vista">
@@ -73,21 +73,21 @@ const onSaved = () => {
             <button type="button" :aria-pressed="mobileView === 'history'" @click="mobileView = 'history'">Historial</button>
           </div>
           <div class="columns" :data-view="mobileView">
-            <section class="client-section columns__exercises">
-              <h2 class="client-label only-desktop">Por ejercicio · último dato</h2>
-              <ul class="client-list">
+            <section class="ui-section columns__exercises">
+              <h2 class="ui-label only-desktop">Por ejercicio · último dato</h2>
+              <ul class="ui-list">
                 <ExerciseSummaryRow v-for="summary in summaries" :key="summary.exerciseId" :summary="summary" />
               </ul>
-              <p class="client-note">Se compara con tu primer registro. Abre un ejercicio para ver su gráfica y todos sus registros.</p>
+              <p class="ui-note">Se compara con tu primer registro. Abre un ejercicio para ver su gráfica y todos sus registros.</p>
             </section>
             <section class="columns__history">
               <h2 class="columns__title only-desktop">Historial</h2>
-              <div v-for="day in days" :key="day.date" class="client-section">
-                <h3 class="client-label">{{ formatWeekdayDate(day.date) }}</h3>
-                <ul class="client-list">
-                  <li v-for="record in day.records" :key="record.id" class="client-row history-row">
-                    <span class="client-row__text">{{ record.exercise_name }}</span>
-                    <span class="client-sub">{{ formatResult(record) }}</span>
+              <div v-for="day in days" :key="day.date" class="ui-section">
+                <h3 class="ui-label">{{ formatWeekdayDate(day.date) }}</h3>
+                <ul class="ui-list">
+                  <li v-for="record in day.records" :key="record.id" class="ui-row history-row">
+                    <span class="ui-row__text">{{ record.exercise_name }}</span>
+                    <span class="ui-sub">{{ formatResult(record) }}</span>
                   </li>
                 </ul>
               </div>
@@ -98,9 +98,9 @@ const onSaved = () => {
     </div>
 
     <AppDialog v-if="showForm" title="Registrar progreso" @close="showForm = false">
-      <div class="client-field">
+      <div class="ui-field">
         <label for="progress-exercise">Ejercicio</label>
-        <select id="progress-exercise" v-model="exerciseId" class="client-input">
+        <select id="progress-exercise" v-model="exerciseId" class="ui-input">
           <option value="" disabled>Elige un ejercicio</option>
           <optgroup v-for="group in groupByMuscle(exercises)" :key="group.name" :label="group.name">
             <option v-for="exercise in group.exercises" :key="exercise.id" :value="exercise.id">{{ exercise.name }}</option>

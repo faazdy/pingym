@@ -12,9 +12,9 @@ defineEmits(["retry"]);
     <span class="skeleton__text">Cargando…</span>
     <div v-for="n in 3" :key="n" class="skeleton__block" />
   </div>
-  <div v-else-if="error" class="client-card failure" role="alert">
+  <div v-else-if="error" class="ui-card failure" role="alert">
     <p>{{ error }}</p>
-    <button type="button" class="client-btn" @click="$emit('retry')">Reintentar</button>
+    <button type="button" class="ui-btn" @click="$emit('retry')">Reintentar</button>
   </div>
   <slot v-else />
 </template>

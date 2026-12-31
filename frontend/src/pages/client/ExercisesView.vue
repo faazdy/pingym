@@ -9,12 +9,12 @@ import { groupByMuscle } from "../../utils/exercises";
 import { normalizeText, pluralize } from "../../utils/format";
 import { isOwnRoutine } from "../../utils/routines";
 import AddToRoutineDialog from "../../components/client/AddToRoutineDialog.vue";
-import AppIcon from "../../components/client/AppIcon.vue";
+import AppIcon from "../../components/shared/AppIcon.vue";
 import ClientLayout from "../../components/client/ClientLayout.vue";
-import ExerciseFormDialog from "../../components/client/ExerciseFormDialog.vue";
-import LoadState from "../../components/client/LoadState.vue";
-import PageHeader from "../../components/client/PageHeader.vue";
-import RoutineFormDialog from "../../components/client/RoutineFormDialog.vue";
+import ExerciseFormDialog from "../../components/shared/ExerciseFormDialog.vue";
+import LoadState from "../../components/shared/LoadState.vue";
+import PageHeader from "../../components/shared/PageHeader.vue";
+import RoutineFormDialog from "../../components/shared/RoutineFormDialog.vue";
 
 const ALL = "Todos";
 const MINE = "Míos";
@@ -95,38 +95,38 @@ const onExerciseCreated = (exercise) => {
         :subtitle="targetRoutine ? `Agregando a ${targetRoutine.name}` : ''"
         :back="targetRoutine ? { to: `/routines/${targetRoutineId}`, label: targetRoutine.name } : auth.hasGym ? { to: '/routines', label: 'Rutinas' } : null"
       >
-        <button type="button" class="client-btn client-btn--light only-desktop" @click="openDialog = 'exercise'"><AppIcon name="plus" :size="18" :stroke-width="2.2" />Nuevo ejercicio</button>
+        <button type="button" class="ui-btn ui-btn--light only-desktop" @click="openDialog = 'exercise'"><AppIcon name="plus" :size="18" :stroke-width="2.2" />Nuevo ejercicio</button>
       </PageHeader>
 
       <LoadState :loading="loading" :error="error" @retry="retry">
         <div class="filters">
-          <input v-model="search" type="search" class="client-input filters__search" aria-label="Buscar ejercicio" placeholder="Buscar ejercicio" />
+          <input v-model="search" type="search" class="ui-input filters__search" aria-label="Buscar ejercicio" placeholder="Buscar ejercicio" />
           <div class="filters__chips" role="group" aria-label="Filtrar por grupo">
             <button v-for="name in filters" :key="name" type="button" class="chip" :aria-pressed="filter === name" @click="filter = name">{{ name }}</button>
           </div>
         </div>
 
-        <p class="client-label" role="status">{{ pluralize(resultCount, "ejercicio", "ejercicios") }}</p>
+        <p class="ui-label" role="status">{{ pluralize(resultCount, "ejercicio", "ejercicios") }}</p>
 
-        <section v-for="group in groups" :key="group.name" class="client-section">
-          <h2 class="client-label">{{ group.name }}</h2>
-          <ul class="client-list">
-            <li v-for="exercise in group.exercises" :key="exercise.id" class="client-row">
-              <div class="client-row__text">
-                <h3 class="client-row__title exercise__name">{{ exercise.name }}</h3>
-                <p v-if="exercise.description" class="client-sub">{{ exercise.description }}</p>
+        <section v-for="group in groups" :key="group.name" class="ui-section">
+          <h2 class="ui-label">{{ group.name }}</h2>
+          <ul class="ui-list">
+            <li v-for="exercise in group.exercises" :key="exercise.id" class="ui-row">
+              <div class="ui-row__text">
+                <h3 class="ui-row__title exercise__name">{{ exercise.name }}</h3>
+                <p v-if="exercise.description" class="ui-sub">{{ exercise.description }}</p>
               </div>
               <span v-if="idsInRoutine.has(exercise.id)" class="exercise__added"><AppIcon name="check" :size="18" :stroke-width="2.4" />En la rutina</span>
-              <button v-else type="button" class="client-btn client-btn--light exercise__add" :aria-label="`Agregar ${exercise.name}`" @click="askToAdd(exercise)">Agregar</button>
+              <button v-else type="button" class="ui-btn ui-btn--light exercise__add" :aria-label="`Agregar ${exercise.name}`" @click="askToAdd(exercise)">Agregar</button>
             </li>
           </ul>
         </section>
 
-        <div v-if="resultCount === 0" class="client-card empty-state">
-          <p class="client-sub">No encontramos ejercicios con ese nombre. Puedes crear el tuyo.</p>
-          <button type="button" class="client-btn" @click="openDialog = 'exercise'">Crear ejercicio</button>
+        <div v-if="resultCount === 0" class="ui-card empty-state">
+          <p class="ui-sub">No encontramos ejercicios con ese nombre. Puedes crear el tuyo.</p>
+          <button type="button" class="ui-btn" @click="openDialog = 'exercise'">Crear ejercicio</button>
         </div>
-        <button v-else type="button" class="client-btn client-btn--light only-mobile" @click="openDialog = 'exercise'"><AppIcon name="plus" :size="18" :stroke-width="2.2" />Nuevo ejercicio</button>
+        <button v-else type="button" class="ui-btn ui-btn--light only-mobile" @click="openDialog = 'exercise'"><AppIcon name="plus" :size="18" :stroke-width="2.2" />Nuevo ejercicio</button>
       </LoadState>
     </div>
 

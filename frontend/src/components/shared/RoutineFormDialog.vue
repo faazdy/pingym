@@ -30,19 +30,19 @@ async function save() {
 
 <template>
   <AppDialog :title="routine ? 'Editar rutina' : 'Nueva rutina'" @close="emit('close')">
-    <form class="client-form" @submit.prevent="save">
-      <div class="client-field">
+    <form class="ui-form" @submit.prevent="save">
+      <div class="ui-field">
         <label for="routine-name">Nombre</label>
-        <input id="routine-name" v-model.trim="form.name" class="client-input" placeholder="Ej.: Tren superior" required />
+        <input id="routine-name" v-model.trim="form.name" class="ui-input" placeholder="Ej.: Tren superior" required />
       </div>
-      <div class="client-field">
+      <div class="ui-field">
         <label for="routine-description">Descripción (opcional)</label>
-        <textarea id="routine-description" v-model.trim="form.description" class="client-input" rows="2" placeholder="Ej.: Empuje y tirón" />
+        <textarea id="routine-description" v-model.trim="form.description" class="ui-input" rows="2" placeholder="Ej.: Empuje y tirón" />
       </div>
-      <p v-if="error" class="client-error" role="alert">{{ error }}</p>
-      <div class="client-actions">
-        <button type="submit" class="client-btn" :disabled="saving">{{ routine ? "Guardar cambios" : "Crear rutina" }}</button>
-        <button type="button" class="client-btn client-btn--text" @click="emit('close')">Cancelar</button>
+      <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
+      <div class="ui-actions">
+        <button type="submit" class="ui-btn" :disabled="saving">{{ routine ? "Guardar cambios" : "Crear rutina" }}</button>
+        <button type="button" class="ui-btn ui-btn--text" @click="emit('close')">Cancelar</button>
       </div>
     </form>
   </AppDialog>

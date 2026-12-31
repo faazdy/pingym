@@ -4,11 +4,11 @@ import api from "../../services/api";
 import { useAuthStore } from "../../stores/auth.store";
 import { useLoader } from "../../composables/useLoader";
 import { firstName, formatCalendarDate, formatShortDate } from "../../utils/format";
-import AppIcon from "../../components/client/AppIcon.vue";
+import AppIcon from "../../components/shared/AppIcon.vue";
 import AttendanceCalendar from "../../components/client/AttendanceCalendar.vue";
 import ClientLayout from "../../components/client/ClientLayout.vue";
-import LoadState from "../../components/client/LoadState.vue";
-import PageHeader from "../../components/client/PageHeader.vue";
+import LoadState from "../../components/shared/LoadState.vue";
+import PageHeader from "../../components/shared/PageHeader.vue";
 
 const auth = useAuthStore();
 const attendance = ref([]);
@@ -35,20 +35,20 @@ onMounted(load);
 
       <LoadState :loading="loading" :error="error" @retry="retry">
         <div class="columns">
-          <section class="client-section">
-            <h2 class="client-label">Asistencia</h2>
+          <section class="ui-section">
+            <h2 class="ui-label">Asistencia</h2>
             <AttendanceCalendar :attendance="attendance" />
           </section>
 
           <div class="columns__side">
-            <section class="client-section">
-              <h2 class="client-label">Casillero</h2>
-              <div class="client-list">
-                <div class="client-row">
-                  <span class="client-tile"><AppIcon name="locker" /></span>
-                  <div class="client-row__text">
-                    <span class="client-row__title">{{ locker ? `Casillero #${locker.locker_number}` : "Sin casillero" }}</span>
-                    <span class="client-sub">
+            <section class="ui-section">
+              <h2 class="ui-label">Casillero</h2>
+              <div class="ui-list">
+                <div class="ui-row">
+                  <span class="ui-tile"><AppIcon name="locker" /></span>
+                  <div class="ui-row__text">
+                    <span class="ui-row__title">{{ locker ? `Casillero #${locker.locker_number}` : "Sin casillero" }}</span>
+                    <span class="ui-sub">
                       <template v-if="!locker">Pídelo en la recepción de tu gimnasio</template>
                       <template v-else-if="locker.assigned_at">Asignado desde el {{ formatCalendarDate(locker.assigned_at) }}</template>
                       <template v-else>Asignado</template>
@@ -58,9 +58,9 @@ onMounted(load);
               </div>
             </section>
 
-            <section class="client-section">
-              <h2 class="client-label">Novedades</h2>
-              <div v-if="posts.length" class="client-list">
+            <section class="ui-section">
+              <h2 class="ui-label">Novedades</h2>
+              <div v-if="posts.length" class="ui-list">
                 <article v-for="post in posts" :key="post.id" class="post">
                   <img v-if="post.image" :src="post.image" alt="" loading="lazy" />
                   <h3>{{ post.title }}</h3>
@@ -68,7 +68,7 @@ onMounted(load);
                   <p class="post__meta">{{ [firstName(post.author_name), formatShortDate(post.created_at)].filter(Boolean).join(" · ") }}</p>
                 </article>
               </div>
-              <p v-else class="client-card client-sub">Tu gimnasio aún no ha publicado novedades.</p>
+              <p v-else class="ui-card ui-sub">Tu gimnasio aún no ha publicado novedades.</p>
             </section>
           </div>
         </div>

@@ -20,8 +20,8 @@ const closeOnBackdrop = (event) => {
   <dialog ref="dialog" class="dialog" :aria-labelledby="titleId" @cancel.prevent="emit('close')" @mousedown="closeOnBackdrop">
     <div class="dialog__content">
       <header class="dialog__header">
-        <h2 :id="titleId" class="client-heading">{{ title }}</h2>
-        <button type="button" class="client-icon-btn" aria-label="Cerrar" @click="emit('close')">
+        <h2 :id="titleId" class="ui-heading">{{ title }}</h2>
+        <button type="button" class="ui-icon-btn" aria-label="Cerrar" @click="emit('close')">
           <AppIcon name="close" :stroke-width="2" />
         </button>
       </header>
@@ -50,7 +50,7 @@ const closeOnBackdrop = (event) => {
 }
 .dialog__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .dialog__header h2 { overflow-wrap: anywhere; min-width: 0; }
-.dialog__header .client-icon-btn { margin-right: -10px; }
+.dialog__header .ui-icon-btn { margin-right: -10px; }
 
 @media (min-width: 600px) {
   .dialog { width: 440px; margin: auto; border-radius: 20px; }

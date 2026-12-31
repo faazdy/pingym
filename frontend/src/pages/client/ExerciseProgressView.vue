@@ -6,12 +6,12 @@ import { useLoader } from "../../composables/useLoader";
 import { useToast } from "../../composables/useToast";
 import { formatResult, formatWeekdayDate } from "../../utils/format";
 import { summarizeRecords } from "../../utils/progress";
-import AppDialog from "../../components/client/AppDialog.vue";
-import AppIcon from "../../components/client/AppIcon.vue";
+import AppDialog from "../../components/shared/AppDialog.vue";
+import AppIcon from "../../components/shared/AppIcon.vue";
 import ClientLayout from "../../components/client/ClientLayout.vue";
-import ConfirmDialog from "../../components/client/ConfirmDialog.vue";
-import LoadState from "../../components/client/LoadState.vue";
-import PageHeader from "../../components/client/PageHeader.vue";
+import ConfirmDialog from "../../components/shared/ConfirmDialog.vue";
+import LoadState from "../../components/shared/LoadState.vue";
+import PageHeader from "../../components/shared/PageHeader.vue";
 import ProgressChart from "../../components/client/ProgressChart.vue";
 import ProgressForm from "../../components/client/ProgressForm.vue";
 
@@ -58,30 +58,30 @@ const deleteSelected = async () => {
   <ClientLayout>
     <div class="page">
       <PageHeader :title="title" :subtitle="exercise?.muscle_group ?? ''" :back="{ to: '/progress', label: 'Progreso' }">
-        <button type="button" class="client-btn only-desktop" @click="open('record')"><AppIcon name="plus" :size="18" :stroke-width="2.2" />Registrar</button>
+        <button type="button" class="ui-btn only-desktop" @click="open('record')"><AppIcon name="plus" :size="18" :stroke-width="2.2" />Registrar</button>
       </PageHeader>
 
       <LoadState :loading="loading" :error="error" @retry="retry">
-        <section v-if="summary?.measured.length > 1" class="client-card">
+        <section v-if="summary?.measured.length > 1" class="ui-card">
           <ProgressChart :records="summary.measured" :metric="summary.metric" />
         </section>
 
-        <button type="button" class="client-btn only-mobile" @click="open('record')"><AppIcon name="plus" :size="18" :stroke-width="2.2" />Registrar</button>
+        <button type="button" class="ui-btn only-mobile" @click="open('record')"><AppIcon name="plus" :size="18" :stroke-width="2.2" />Registrar</button>
 
-        <section v-if="records.length" class="client-section">
-          <h2 class="client-label">Todos los registros</h2>
-          <ul class="client-list">
-            <li v-for="record in records" :key="record.id" class="client-row record">
-              <span class="client-row__text">
-                <span class="client-row__title">{{ formatResult(record) }}</span>
-                <span class="client-sub">{{ formatWeekdayDate(record.created_at) }}</span>
+        <section v-if="records.length" class="ui-section">
+          <h2 class="ui-label">Todos los registros</h2>
+          <ul class="ui-list">
+            <li v-for="record in records" :key="record.id" class="ui-row record">
+              <span class="ui-row__text">
+                <span class="ui-row__title">{{ formatResult(record) }}</span>
+                <span class="ui-sub">{{ formatWeekdayDate(record.created_at) }}</span>
               </span>
-              <button type="button" class="client-icon-btn" :aria-label="`Corregir ${formatResult(record)}, ${formatWeekdayDate(record.created_at)}`" @click="open('record', record)"><AppIcon name="edit" :size="20" /></button>
-              <button type="button" class="client-icon-btn record__delete" :aria-label="`Borrar ${formatResult(record)}, ${formatWeekdayDate(record.created_at)}`" @click="open('delete', record)"><AppIcon name="trash" :size="20" /></button>
+              <button type="button" class="ui-icon-btn" :aria-label="`Corregir ${formatResult(record)}, ${formatWeekdayDate(record.created_at)}`" @click="open('record', record)"><AppIcon name="edit" :size="20" /></button>
+              <button type="button" class="ui-icon-btn record__delete" :aria-label="`Borrar ${formatResult(record)}, ${formatWeekdayDate(record.created_at)}`" @click="open('delete', record)"><AppIcon name="trash" :size="20" /></button>
             </li>
           </ul>
         </section>
-        <p v-else class="client-card client-sub">Aún no has registrado este ejercicio.</p>
+        <p v-else class="ui-card ui-sub">Aún no has registrado este ejercicio.</p>
       </LoadState>
     </div>
 

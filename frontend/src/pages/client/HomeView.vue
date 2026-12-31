@@ -7,9 +7,9 @@ import { useLoader } from "../../composables/useLoader";
 import { getVisitDays } from "../../utils/attendance";
 import { firstName, formatCalendarDate, formatLongDate, formatResult, formatShortDate, pluralize } from "../../utils/format";
 import { describeRoutine, isOwnRoutine } from "../../utils/routines";
-import AppIcon from "../../components/client/AppIcon.vue";
+import AppIcon from "../../components/shared/AppIcon.vue";
 import ClientLayout from "../../components/client/ClientLayout.vue";
-import LoadState from "../../components/client/LoadState.vue";
+import LoadState from "../../components/shared/LoadState.vue";
 import MembershipCard from "../../components/client/MembershipCard.vue";
 import SummaryTile from "../../components/client/SummaryTile.vue";
 import penguins from "../../assets/images/content/penguins.png";
@@ -59,7 +59,7 @@ const latestRecord = computed(() => progress.value[0]);
         <span class="only-mobile">{{ auth.user?.gym_name || "Pingym" }}</span>
         <span class="only-desktop">{{ formatLongDate(today) }}</span>
       </p>
-      <h1 class="client-title">Hola, {{ firstName(auth.user?.name) }}</h1>
+      <h1 class="ui-title">Hola, {{ firstName(auth.user?.name) }}</h1>
     </header>
 
     <LoadState :loading="loading" :error="error" @retry="retry">
@@ -67,20 +67,20 @@ const latestRecord = computed(() => progress.value[0]);
         <div class="home__main">
           <MembershipCard v-if="auth.hasGym" :membership="activeMembership" />
 
-          <section class="client-card routine">
+          <section class="ui-card routine">
             <div class="routine__text">
               <h2 class="routine__label">Tu rutina de hoy</h2>
               <template v-if="mainRoutine">
                 <p class="routine__name">{{ mainRoutine.name }}</p>
-                <p class="client-sub">{{ describeRoutine(mainRoutine, auth.user) }}</p>
+                <p class="ui-sub">{{ describeRoutine(mainRoutine, auth.user) }}</p>
               </template>
               <template v-else>
                 <p class="routine__name">Aún no tienes rutinas</p>
-                <p class="client-sub">Crea la primera y agrega ejercicios del catálogo.</p>
+                <p class="ui-sub">Crea la primera y agrega ejercicios del catálogo.</p>
               </template>
             </div>
             <img :src="penguins" alt="" />
-            <RouterLink class="client-btn" :to="mainRoutine ? `/routines/${mainRoutine.id}` : '/routines'">
+            <RouterLink class="ui-btn" :to="mainRoutine ? `/routines/${mainRoutine.id}` : '/routines'">
               {{ mainRoutine ? "Ver rutina" : "Crear rutina" }}
             </RouterLink>
           </section>
@@ -109,12 +109,12 @@ const latestRecord = computed(() => progress.value[0]);
 
         <section v-if="latestPost" class="news">
           <div class="news__header">
-            <h2 class="client-heading">Novedades</h2>
+            <h2 class="ui-heading">Novedades</h2>
             <RouterLink to="/my-gym">Ver todas</RouterLink>
           </div>
-          <RouterLink to="/my-gym" class="client-row news__post">
-            <div class="client-row__text">
-              <span class="client-row__title">{{ latestPost.title }}</span>
+          <RouterLink to="/my-gym" class="ui-row news__post">
+            <div class="ui-row__text">
+              <span class="ui-row__title">{{ latestPost.title }}</span>
               <span class="news__meta">{{ [firstName(latestPost.author_name), formatShortDate(latestPost.created_at)].filter(Boolean).join(" · ") }}</span>
             </div>
             <AppIcon name="chevronRight" :size="16" :stroke-width="2.2" class="news__chevron" />
@@ -137,7 +137,7 @@ const latestRecord = computed(() => progress.value[0]);
 .routine__label { font-size: 15px; font-weight: 500; color: var(--color-text-sub); }
 .routine__name { font-size: 22px; line-height: 27px; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .routine img { width: 88px; }
-.routine .client-btn { grid-column: 1 / -1; }
+.routine .ui-btn { grid-column: 1 / -1; }
 
 .news__header { display: flex; align-items: baseline; justify-content: space-between; }
 .news__header a { padding: 12px 0; font-size: 15px; font-weight: 500; color: var(--color-text); }
@@ -153,6 +153,6 @@ const latestRecord = computed(() => progress.value[0]);
   .routine { grid-template-rows: 1fr auto; padding: 24px; }
   .routine__name { font-size: 28px; line-height: 34px; }
   .routine img { grid-row: 1 / 3; grid-column: 2; width: 132px; }
-  .routine .client-btn { grid-column: 1; justify-self: start; }
+  .routine .ui-btn { grid-column: 1; justify-self: start; }
 }
 </style>

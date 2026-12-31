@@ -7,14 +7,14 @@ import { useLoader } from "../../composables/useLoader";
 import { useToast } from "../../composables/useToast";
 import { isToday } from "../../utils/format";
 import { describeRoutine, isOwnRoutine } from "../../utils/routines";
-import AppIcon from "../../components/client/AppIcon.vue";
+import AppIcon from "../../components/shared/AppIcon.vue";
 import ClientLayout from "../../components/client/ClientLayout.vue";
-import ConfirmDialog from "../../components/client/ConfirmDialog.vue";
-import LoadState from "../../components/client/LoadState.vue";
-import OptionsMenu from "../../components/client/OptionsMenu.vue";
-import PageHeader from "../../components/client/PageHeader.vue";
+import ConfirmDialog from "../../components/shared/ConfirmDialog.vue";
+import LoadState from "../../components/shared/LoadState.vue";
+import OptionsMenu from "../../components/shared/OptionsMenu.vue";
+import PageHeader from "../../components/shared/PageHeader.vue";
 import RoutineExerciseCard from "../../components/client/RoutineExerciseCard.vue";
-import RoutineFormDialog from "../../components/client/RoutineFormDialog.vue";
+import RoutineFormDialog from "../../components/shared/RoutineFormDialog.vue";
 
 const props = defineProps({ routine_id: { type: String, required: true } });
 
@@ -77,15 +77,15 @@ const onEdited = () => {
         :back="{ to: '/routines', label: 'Rutinas' }"
       >
         <template v-if="isOwn">
-          <RouterLink class="client-btn only-desktop" :to="catalogLink"><AppIcon name="plus" :size="18" :stroke-width="2.2" />Agregar ejercicios</RouterLink>
+          <RouterLink class="ui-btn only-desktop" :to="catalogLink"><AppIcon name="plus" :size="18" :stroke-width="2.2" />Agregar ejercicios</RouterLink>
           <OptionsMenu label="Opciones de la rutina" :options="options" />
         </template>
       </PageHeader>
 
       <LoadState :loading="loading" :error="error" @retry="retry">
-        <section v-if="exercises.length" class="client-section">
-          <p class="client-label" role="status">{{ recordedCount }} de {{ exercises.length }} registrados hoy</p>
-          <ul class="client-list">
+        <section v-if="exercises.length" class="ui-section">
+          <p class="ui-label" role="status">{{ recordedCount }} de {{ exercises.length }} registrados hoy</p>
+          <ul class="ui-list">
             <RoutineExerciseCard
               v-for="exercise in exercises"
               :key="exercise.id"
@@ -96,10 +96,10 @@ const onEdited = () => {
             />
           </ul>
         </section>
-        <p v-else class="client-card client-sub">
+        <p v-else class="ui-card ui-sub">
           {{ isOwn ? "Esta rutina está vacía. Agrega ejercicios del catálogo para empezar a registrar tu progreso." : "Tu entrenador aún no ha agregado ejercicios a esta rutina." }}
         </p>
-        <RouterLink v-if="isOwn" class="client-btn only-mobile" :class="{ 'client-btn--light': exercises.length }" :to="catalogLink">
+        <RouterLink v-if="isOwn" class="ui-btn only-mobile" :class="{ 'ui-btn--light': exercises.length }" :to="catalogLink">
           <AppIcon name="plus" :size="18" :stroke-width="2.2" />Agregar ejercicios
         </RouterLink>
       </LoadState>

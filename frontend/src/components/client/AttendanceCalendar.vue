@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { getVisitDays } from "../../utils/attendance";
 import { pluralize } from "../../utils/format";
-import AppIcon from "./AppIcon.vue";
+import AppIcon from "../shared/AppIcon.vue";
 
 const WEEKDAYS = ["L", "M", "M", "J", "V", "S", "D"];
 
@@ -24,12 +24,12 @@ const visitDays = computed(() => getVisitDays(props.attendance, month.value.getF
 </script>
 
 <template>
-  <div class="client-card calendar">
+  <div class="ui-card calendar">
     <header class="calendar__header">
       <h3 class="calendar__title">{{ title }}</h3>
-      <span class="client-sub" role="status">{{ pluralize(visitDays.size, "visita", "visitas") }}</span>
-      <button type="button" class="client-icon-btn" aria-label="Mes anterior" @click="changeMonth(-1)"><AppIcon name="chevronLeft" :size="18" :stroke-width="2.2" /></button>
-      <button type="button" class="client-icon-btn" aria-label="Mes siguiente" :disabled="isCurrentMonth" @click="changeMonth(1)"><AppIcon name="chevronRight" :size="18" :stroke-width="2.2" /></button>
+      <span class="ui-sub" role="status">{{ pluralize(visitDays.size, "visita", "visitas") }}</span>
+      <button type="button" class="ui-icon-btn" aria-label="Mes anterior" @click="changeMonth(-1)"><AppIcon name="chevronLeft" :size="18" :stroke-width="2.2" /></button>
+      <button type="button" class="ui-icon-btn" aria-label="Mes siguiente" :disabled="isCurrentMonth" @click="changeMonth(1)"><AppIcon name="chevronRight" :size="18" :stroke-width="2.2" /></button>
     </header>
     <div class="calendar__grid calendar__weekdays" aria-hidden="true"><span v-for="(day, index) in WEEKDAYS" :key="index">{{ day }}</span></div>
     <ol class="calendar__grid" :aria-label="title">
@@ -45,9 +45,9 @@ const visitDays = computed(() => getVisitDays(props.attendance, month.value.getF
 .calendar { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 16px; border-radius: var(--radius-list); }
 .calendar__header { display: flex; align-items: center; }
 .calendar__title { flex: 1; font-size: 17px; font-weight: 600; }
-.calendar__header .client-sub { margin-right: 4px; }
-.calendar__header .client-icon-btn:last-child { margin-right: -12px; }
-.calendar__header .client-icon-btn:disabled { opacity: 0.3; cursor: default; background: none; }
+.calendar__header .ui-sub { margin-right: 4px; }
+.calendar__header .ui-icon-btn:last-child { margin-right: -12px; }
+.calendar__header .ui-icon-btn:disabled { opacity: 0.3; cursor: default; background: none; }
 .calendar__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 4px; list-style: none; text-align: center; font-size: 15px; }
 .calendar__weekdays { font-size: 12px; font-weight: 500; color: var(--color-text-sub); }
 .calendar__grid li { display: flex; justify-content: center; }

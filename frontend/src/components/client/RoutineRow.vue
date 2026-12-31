@@ -3,8 +3,8 @@ import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import { useAuthStore } from "../../stores/auth.store";
 import { describeRoutine, isOwnRoutine } from "../../utils/routines";
-import AppIcon from "./AppIcon.vue";
-import OptionsMenu from "./OptionsMenu.vue";
+import AppIcon from "../shared/AppIcon.vue";
+import OptionsMenu from "../shared/OptionsMenu.vue";
 
 const props = defineProps({ routine: { type: Object, required: true } });
 const emit = defineEmits(["add-exercise", "edit", "delete"]);
@@ -22,11 +22,11 @@ const options = [
   <!-- En móvil, deslizar la fila descubre "Eliminar"; en escritorio está en el menú -->
   <li class="swipe" :class="{ 'swipe--own': isOwn }">
     <div class="swipe__row">
-      <RouterLink :to="`/routines/${routine.id}`" class="client-row">
-        <span class="client-tile" :class="{ 'client-tile--brand': !isOwn }"><AppIcon :name="isOwn ? 'personal' : 'dumbbell'" /></span>
-        <span class="client-row__text">
-          <span class="client-row__title">{{ routine.name }}</span>
-          <span class="client-sub">{{ describeRoutine(routine, auth.user) }}</span>
+      <RouterLink :to="`/routines/${routine.id}`" class="ui-row">
+        <span class="ui-tile" :class="{ 'ui-tile--brand': !isOwn }"><AppIcon :name="isOwn ? 'personal' : 'dumbbell'" /></span>
+        <span class="ui-row__text">
+          <span class="ui-row__title">{{ routine.name }}</span>
+          <span class="ui-sub">{{ describeRoutine(routine, auth.user) }}</span>
         </span>
         <AppIcon name="chevronRight" :size="16" :stroke-width="2.2" class="swipe__chevron" :class="{ 'only-mobile': isOwn }" />
       </RouterLink>

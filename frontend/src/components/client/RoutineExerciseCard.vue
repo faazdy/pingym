@@ -40,7 +40,7 @@ const onSaved = () => {
     <div class="card__summary">
       <div class="card__name">
         <h2>{{ exercise.exercise_name }}</h2>
-        <p class="client-sub">{{ exercise.muscle_group || "Sin grupo" }}</p>
+        <p class="ui-sub">{{ exercise.muscle_group || "Sin grupo" }}</p>
       </div>
       <dl class="card__values">
         <div><dt>Objetivo</dt><dd>{{ target }}</dd></div>
@@ -50,15 +50,15 @@ const onSaved = () => {
         </div>
       </dl>
       <div class="card__actions">
-        <button type="button" class="client-btn" :class="{ 'client-btn--light': recordedToday }" :aria-expanded="openPanel === 'record'" :aria-label="`${recordedToday ? 'Corregir' : 'Registrar'} ${exercise.exercise_name}`" @click="toggle('record')">
+        <button type="button" class="ui-btn" :class="{ 'ui-btn--light': recordedToday }" :aria-expanded="openPanel === 'record'" :aria-label="`${recordedToday ? 'Corregir' : 'Registrar'} ${exercise.exercise_name}`" @click="toggle('record')">
           {{ recordedToday ? "Corregir" : "Registrar" }}
         </button>
-        <button type="button" class="client-btn client-btn--text" :aria-expanded="openPanel === 'details'" :aria-label="`Detalles de ${exercise.exercise_name}`" @click="toggle('details')">Detalles</button>
+        <button type="button" class="ui-btn ui-btn--text" :aria-expanded="openPanel === 'details'" :aria-label="`Detalles de ${exercise.exercise_name}`" @click="toggle('details')">Detalles</button>
       </div>
     </div>
 
     <div v-if="openPanel === 'record'" class="card__panel">
-      <p class="client-sub">{{ recordedToday ? "Corrige el registro de hoy." : hasRecord ? `Partimos de tu último registro: ${lastResult}.` : "Será tu primer registro de este ejercicio." }}</p>
+      <p class="ui-sub">{{ recordedToday ? "Corrige el registro de hoy." : hasRecord ? `Partimos de tu último registro: ${lastResult}.` : "Será tu primer registro de este ejercicio." }}</p>
       <ProgressForm
         :exercise-id="exercise.exercise_id"
         :record-id="recordedToday ? exercise.last_progress_id : null"
@@ -71,9 +71,9 @@ const onSaved = () => {
 
     <div v-else-if="openPanel === 'details'" class="card__panel">
       <p>{{ exercise.exercise_description || "Este ejercicio no tiene descripción." }}</p>
-      <div class="client-actions card__detail-actions">
-        <RouterLink class="client-btn client-btn--light" :to="`/progress/${exercise.exercise_id}`">Ver progreso</RouterLink>
-        <button v-if="canRemove" type="button" class="client-btn client-btn--text card__remove" @click="emit('remove')">Quitar de la rutina</button>
+      <div class="ui-actions card__detail-actions">
+        <RouterLink class="ui-btn ui-btn--light" :to="`/progress/${exercise.exercise_id}`">Ver progreso</RouterLink>
+        <button v-if="canRemove" type="button" class="ui-btn ui-btn--text card__remove" @click="emit('remove')">Quitar de la rutina</button>
       </div>
     </div>
   </li>
@@ -87,16 +87,16 @@ const onSaved = () => {
 .card__values dd { font-weight: 500; font-variant-numeric: tabular-nums; }
 .card__value--done dt, .card__value--done dd { color: var(--color-success); font-weight: 600; }
 .card__actions { display: flex; gap: 8px; }
-.card__actions .client-btn:first-child { flex: 1; }
+.card__actions .ui-btn:first-child { flex: 1; }
 .card__panel { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-top: 1px solid var(--color-divider); background: #fafaf8; }
-.card__panel p:not(.client-sub) { font-size: 15px; color: var(--color-text-body); }
+.card__panel p:not(.ui-sub) { font-size: 15px; color: var(--color-text-body); }
 .card__detail-actions { flex-wrap: wrap; }
-.card__detail-actions .client-btn:first-child { flex: 0 1 auto; }
+.card__detail-actions .ui-btn:first-child { flex: 0 1 auto; }
 .card__remove { color: var(--color-error); }
 
 @media (min-width: 900px) {
   .card__summary { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) auto; align-items: center; gap: 20px; }
-  .card__actions .client-btn:first-child { min-width: 116px; }
+  .card__actions .ui-btn:first-child { min-width: 116px; }
   .card__panel form { max-width: 420px; }
 }
 </style>

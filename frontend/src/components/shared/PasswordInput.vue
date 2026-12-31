@@ -13,14 +13,14 @@ const isVisible = ref(false);
     <input
       v-bind="$attrs"
       v-model="password"
-      class="client-input"
+      class="ui-input"
       :type="isVisible ? 'text' : 'password'"
       :autocomplete="autocomplete"
       required
     />
     <button
       type="button"
-      class="client-icon-btn"
+      class="ui-icon-btn"
       :aria-label="isVisible ? 'Ocultar contraseña' : 'Mostrar contraseña'"
       @click="isVisible = !isVisible"
     >
@@ -31,6 +31,6 @@ const isVisible = ref(false);
 
 <style scoped>
 .password { position: relative; }
-.password .client-input { padding-right: 56px; }
-.password .client-icon-btn { position: absolute; top: 3px; right: 3px; color: var(--color-text-sub); }
+.password .ui-input { padding-right: 56px; }
+.password .ui-icon-btn { position: absolute; top: 3px; right: 3px; color: var(--color-text-sub); }
 </style>

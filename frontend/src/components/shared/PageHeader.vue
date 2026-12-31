@@ -15,8 +15,8 @@ defineProps({
     <RouterLink v-if="back" :to="back.to" class="page-header__back"><AppIcon name="chevronLeft" :size="18" :stroke-width="2.2" />{{ back.label }}</RouterLink>
     <div class="page-header__row">
       <div class="page-header__text">
-        <h1 class="client-title">{{ title }}</h1>
-        <p v-if="subtitle" class="client-sub">{{ subtitle }}</p>
+        <h1 class="ui-title">{{ title }}</h1>
+        <p v-if="subtitle" class="ui-sub">{{ subtitle }}</p>
       </div>
       <div v-if="$slots.default" class="page-header__actions"><slot /></div>
     </div>

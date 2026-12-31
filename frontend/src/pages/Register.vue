@@ -5,7 +5,7 @@ import { useAuthStore } from "../stores/auth.store";
 import api from "../services/api";
 import { getApiMessage } from "../utils/apiError";
 import AuthLayout from "../components/client/AuthLayout.vue";
-import PasswordInput from "../components/client/PasswordInput.vue";
+import PasswordInput from "../components/shared/PasswordInput.vue";
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -56,22 +56,22 @@ async function handleRegister() {
       <template v-else-if="!gymId">Entrena por tu cuenta: arma tus rutinas y sigue tu progreso.</template>
     </template>
 
-    <form class="client-form" @submit.prevent="handleRegister">
-      <div class="client-field">
+    <form class="ui-form" @submit.prevent="handleRegister">
+      <div class="ui-field">
         <label for="name">Nombre</label>
-        <input id="name" v-model.trim="form.name" class="client-input" autocomplete="name" placeholder="Tu nombre" required />
+        <input id="name" v-model.trim="form.name" class="ui-input" autocomplete="name" placeholder="Tu nombre" required />
       </div>
-      <div class="client-field">
+      <div class="ui-field">
         <label for="email">Correo electrónico</label>
-        <input id="email" v-model="form.email" class="client-input" type="email" autocomplete="email" autocapitalize="none" placeholder="tu@email.com" required />
+        <input id="email" v-model="form.email" class="ui-input" type="email" autocomplete="email" autocapitalize="none" placeholder="tu@email.com" required />
       </div>
-      <div class="client-field">
+      <div class="ui-field">
         <label for="password">Contraseña</label>
         <PasswordInput id="password" v-model="form.password" autocomplete="new-password" />
       </div>
-      <p v-if="error" class="client-error" role="alert">{{ error }}</p>
-      <p v-if="success" class="client-sub" role="status">{{ success }}</p>
-      <button class="client-btn" type="submit" :disabled="loading || isWaitingForGym">{{ loading ? "Creando cuenta…" : "Crear cuenta" }}</button>
+      <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
+      <p v-if="success" class="ui-sub" role="status">{{ success }}</p>
+      <button class="ui-btn" type="submit" :disabled="loading || isWaitingForGym">{{ loading ? "Creando cuenta…" : "Crear cuenta" }}</button>
     </form>
 
     <template #footer>¿Ya tienes cuenta? <RouterLink to="/login">Inicia sesión</RouterLink></template>

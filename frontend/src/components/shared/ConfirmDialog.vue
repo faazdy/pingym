@@ -31,11 +31,11 @@ const confirm = async () => {
 
 <template>
   <AppDialog :title="title" @close="emit('close')">
-    <p class="client-sub">{{ message }}</p>
-    <p v-if="error" class="client-error" role="alert">{{ error }}</p>
-    <div class="client-actions">
-      <button type="button" class="client-btn client-btn--danger" :disabled="saving" @click="confirm">{{ confirmLabel }}</button>
-      <button type="button" class="client-btn client-btn--text" @click="emit('close')">Cancelar</button>
+    <p class="ui-sub">{{ message }}</p>
+    <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
+    <div class="ui-actions">
+      <button type="button" class="ui-btn ui-btn--danger" :disabled="saving" @click="confirm">{{ confirmLabel }}</button>
+      <button type="button" class="ui-btn ui-btn--text" @click="emit('close')">Cancelar</button>
     </div>
   </AppDialog>
 </template>

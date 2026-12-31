@@ -4,7 +4,7 @@ import { RouterLink, useRouter } from "vue-router";
 import { useAuthStore } from "../stores/auth.store";
 import { getApiMessage } from "../utils/apiError";
 import AuthLayout from "../components/client/AuthLayout.vue";
-import PasswordInput from "../components/client/PasswordInput.vue";
+import PasswordInput from "../components/shared/PasswordInput.vue";
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -30,17 +30,17 @@ async function handleLogin() {
   <AuthLayout title="Bienvenido a Pingym">
     <template #intro>Inicia sesión para ver tu rutina y tu progreso.</template>
 
-    <form class="client-form" @submit.prevent="handleLogin">
-      <div class="client-field">
+    <form class="ui-form" @submit.prevent="handleLogin">
+      <div class="ui-field">
         <label for="email">Correo electrónico</label>
-        <input id="email" v-model="form.email" class="client-input" type="email" autocomplete="email" autocapitalize="none" placeholder="tu@email.com" required />
+        <input id="email" v-model="form.email" class="ui-input" type="email" autocomplete="email" autocapitalize="none" placeholder="tu@email.com" required />
       </div>
-      <div class="client-field">
+      <div class="ui-field">
         <label for="password">Contraseña</label>
         <PasswordInput id="password" v-model="form.password" autocomplete="current-password" />
       </div>
-      <p v-if="error" class="client-error" role="alert">{{ error }}</p>
-      <button class="client-btn" type="submit" :disabled="loading">{{ loading ? "Ingresando…" : "Ingresar" }}</button>
+      <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
+      <button class="ui-btn" type="submit" :disabled="loading">{{ loading ? "Ingresando…" : "Ingresar" }}</button>
     </form>
 
     <template #footer>¿No tienes cuenta? <RouterLink to="/register">Regístrate gratis</RouterLink></template>
