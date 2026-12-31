@@ -352,7 +352,7 @@ Los usuarios de gym y los usuarios independientes pueden gestionar rutinas. Un u
 
 **Ejercicios no visibles:** `POST /api/routines` y `POST /api/routines/:routine_id/exercises` responden 404 `{ "message": "Ejercicio no encontrado" }`, sin guardar nada, si algún `exercise_id` no existe o el usuario no puede verlo (ver [Exercises](#exercises----apiexercises)). Los errores 400 y los de la rutina (404/403) se informan antes.
 
-**Último progreso — `GET /api/routines/:routine_id/exercises`:** cada fila incluye `last_progress_id`, `last_weight`, `last_reps` y `last_recorded_at`, tomados del registro más reciente del propio cliente en ese ejercicio. Son `null` si no hay registros o el usuario no tiene perfil de cliente (staff). `last_weight` llega como texto (columna `NUMERIC`), igual que `weight` en el historial de progreso.
+**Ejercicios de la rutina — `GET /api/routines/:routine_id/exercises`:** salen en el orden en que se agregaron (`sort_order`). Una base creada antes de esa columna necesita `sql/migration_routine_exercise_order.sql`; sin ella, este endpoint responde 500. Cada fila incluye `last_progress_id`, `last_weight`, `last_reps` y `last_recorded_at`, tomados del registro más reciente del propio cliente en ese ejercicio. Son `null` si no hay registros o el usuario no tiene perfil de cliente (staff). `last_weight` llega como texto (columna `NUMERIC`), igual que `weight` en el historial de progreso.
 
 ```json
 [

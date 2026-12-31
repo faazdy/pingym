@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { beforeEach, describe, test } from "node:test";
 import { assertDenied, request, rows, sql, useTestApp } from "./helpers/app.js";
 import { ids, users } from "./helpers/fixtures.js";
@@ -194,7 +195,7 @@ describe("S20: last progress in routine exercises", () => {
     const stored = await sql`
       SELECT re.*, e.name AS exercise_name, e.muscle_group, e.description AS exercise_description
       FROM routine_exercises re JOIN exercises e ON re.exercise_id = e.id
-      WHERE re.routine_id = ${ids.routineSolo} ORDER BY re.id
+      WHERE re.routine_id = ${ids.routineSolo} ORDER BY re.sort_order
     `;
 
     assert.deepEqual(
@@ -205,6 +206,21 @@ describe("S20: last progress in routine exercises", () => {
     assert.deepEqual(last(added), [null, null, null]);
     const squat = body.find((row) => row.id === ids.entrySolo);
     assert.deepEqual([squat.last_weight, squat.last_reps], ["45", null]);
+  });
+
+  test("lists the exercises in the order they were added", async () => {
+    const createdIds = Array.from({ length: 6 }, () => randomUUID());
+    await sql`INSERT INTO exercises ${sql(createdIds.map((id) => ({ id, name: id })))}`;
+    const [added, ...initial] = createdIds;
+
+    const { body: routine } = await request("POST", "/api/routines", users.soloOne, {
+      name: "Ordered",
+      exercises: initial.map((exercise_id) => ({ exercise_id })),
+    });
+    await request(...addExercise(users.soloOne, routine.id, added));
+
+    const { body } = await read(users.soloOne, routine.id);
+    assert.deepEqual(body.map((row) => row.exercise_id), [...initial, added]);
   });
 
   test("returns nulls when the client has no records", async () => {

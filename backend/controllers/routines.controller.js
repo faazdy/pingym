@@ -121,7 +121,7 @@ export const getRoutineExercises = async (req, res) => {
         LIMIT 1
       ) last ON TRUE
       WHERE re.routine_id = ${routine_id}
-      ORDER BY re.id
+      ORDER BY re.sort_order
     `;
     res.json(result);
   } catch (error) {
