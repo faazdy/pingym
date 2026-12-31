@@ -23,3 +23,13 @@ planlist.txt
 #sql
 supabase.sql
 migration_exercises_ownership.sql
+
+# Claude squad
+.claude
+CLAUDE.MD
+README-agentes.md
+.atl
+odd
+
+# Design files
+/design
