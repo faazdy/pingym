@@ -33,8 +33,9 @@ describe("S3: update and delete gym", () => {
     // Un gym sin rutinas ni historial: el borrado en cascada de S18 queda fuera
     const gym = "00000000-0000-4000-9000-000000000001";
     await sql`INSERT INTO gyms (id, name) VALUES (${gym}, 'Empty')`;
+    await sql`UPDATE users SET gym_id = ${gym} WHERE id = ${ids.adminNoGym}`;
 
-    const response = await request("DELETE", `/api/auth/gym/${gym}`, { ...users.adminA, gym_id: gym });
+    const response = await request("DELETE", `/api/auth/gym/${gym}`, { ...users.adminNoGym, gym_id: gym });
 
     assert.equal(response.status, 200);
     assert.deepEqual(await rows("gyms", { id: gym }), []);

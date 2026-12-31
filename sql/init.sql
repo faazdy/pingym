@@ -7,6 +7,7 @@ CREATE TABLE gyms (
   name TEXT NOT NULL,
   address TEXT,
   phone TEXT,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMP DEFAULT NOW()
 );
 
@@ -18,6 +19,7 @@ CREATE TABLE users (
   email TEXT UNIQUE NOT NULL,
   password TEXT NOT NULL,
   role TEXT CHECK (role IN ('superadmin','admin','trainer', 'client')) DEFAULT 'client',
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMP DEFAULT NOW()
 );
 

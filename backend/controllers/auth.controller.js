@@ -46,7 +46,7 @@ export const register = async (req, res) => {
 
     // Caso 2: gym (string UUID) → registro desde QR, cliente de un gym existente
     if (typeof gym === "string") {
-      const gymExists = await sql`SELECT id FROM gyms WHERE id = ${gym}`;
+      const gymExists = await sql`SELECT id FROM gyms WHERE id = ${gym} AND is_active`;
       if (gymExists.length === 0) {
         return res.status(400).json({ message: "Gym no encontrado" });
       }
@@ -72,7 +72,7 @@ export const getGymPublicInfo = async (req, res) => {
   try {
     const { gym_id } = req.params;
     const gym = await sql`
-      SELECT id, name FROM gyms WHERE id = ${gym_id}
+      SELECT id, name FROM gyms WHERE id = ${gym_id} AND is_active
     `;
     if (gym.length === 0) {
       return res.status(404).json({ message: "Gym no encontrado" });
@@ -151,7 +151,7 @@ export const login = async (req, res) => {
     }
 
     const result = await sql`
-      SELECT u.*, g.name as gym_name, cp.id as client_profile_id
+      SELECT u.*, g.name as gym_name, g.is_active as gym_is_active, cp.id as client_profile_id
       FROM users u
       LEFT JOIN gyms g ON u.gym_id = g.id
       LEFT JOIN clients_profile cp ON cp.user_id = u.id
@@ -167,6 +167,13 @@ export const login = async (req, res) => {
     const validPassword = await bcrypt.compare(password, user.password);
     if (!validPassword) {
       return res.status(401).json({ message: "Contraseña incorrecta" });
+    }
+
+    if (!user.is_active) {
+      return res.status(403).json({ message: "Tu cuenta está desactivada. Habla con el administrador" });
+    }
+    if (user.gym_id && !user.gym_is_active) {
+      return res.status(403).json({ message: "Tu gimnasio está desactivado. Habla con su administrador" });
     }
 
     const token = jwt.sign(

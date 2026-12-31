@@ -1,4 +1,4 @@
-// Dos gyms (A y B) con admin, trainer y cliente, y dos usuarios independientes.
+// Un superadmin, dos gyms (A y B) con admin, trainer y cliente, y dos usuarios independientes.
 const uuid = (number) => `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
 
 const NAMES = [
@@ -12,6 +12,7 @@ const NAMES = [
   "routineA", "routineOfClientA", "routineB", "routineSolo",
   "entryA", "entryOfClientA", "entryB", "entrySolo",
   "assignmentA", "assignmentB", "progressA", "progressSolo",
+  "adminNoGym", "trainerNoGym", "superadmin",
 ];
 
 export const ids = Object.fromEntries(NAMES.map((name, index) => [name, uuid(index + 1)]));
@@ -33,9 +34,10 @@ export const users = {
   clientB: tokenUser("clientB", "client", "gymB", "profileB"),
   soloOne: tokenUser("soloOne", "client", null, "profileSoloOne"),
   soloTwo: tokenUser("soloTwo", "client", null, "profileSoloTwo"),
-  // Staff cuyo token no tiene gym
-  adminNoGym: tokenUser("adminA", "admin"),
-  trainerNoGym: tokenUser("trainerA", "trainer"),
+  // Staff sin gym
+  adminNoGym: tokenUser("adminNoGym", "admin"),
+  trainerNoGym: tokenUser("trainerNoGym", "trainer"),
+  superadmin: tokenUser("superadmin", "superadmin"),
 };
 
 export const seed = async (sql) => {
@@ -46,8 +48,7 @@ export const seed = async (sql) => {
     { id: ids.gymB, name: "Gym B" },
   ]);
 
-  const userNames = ["adminA", "trainerA", "clientA", "adminB", "trainerB", "clientB", "soloOne", "soloTwo"];
-  await insert("users", userNames.map((name) => ({
+  await insert("users", Object.keys(users).map((name) => ({
     id: ids[name],
     gym_id: users[name].gym_id,
     name,
