@@ -1,6 +1,8 @@
 import sql from "../config/db.js";
 import bcrypt from "bcrypt";
-import { isDuplicate, isStillReferenced } from "../utils/dbErrors.js";
+import { deleteAccount } from "../utils/accountDeletion.js";
+import { isDuplicate } from "../utils/dbErrors.js";
+import { sendError } from "../utils/requestError.js";
 
 // Listar trainers del gym
 export const getTrainers = async (req, res) => {
@@ -80,21 +82,12 @@ export const deleteTrainer = async (req, res) => {
     const { id } = req.params;
     const gym_id = req.user.gym_id;
 
-    const result = await sql`
-      DELETE FROM users
-      WHERE id = ${id} AND gym_id = ${gym_id} AND role = 'trainer'
-      RETURNING id
-    `;
-
-    if (result.length === 0) {
-      return res.status(404).json({ message: "Trainer no encontrado" });
-    }
-
+    await deleteAccount(
+      (tx) => tx`SELECT id FROM users WHERE id = ${id} AND gym_id = ${gym_id} AND role = 'trainer' FOR UPDATE`,
+      { notFound: "Trainer no encontrado", inUse: "No se puede eliminar: tiene rutinas o noticias creadas" },
+    );
     res.json({ message: "Trainer eliminado correctamente" });
   } catch (err) {
-    if (isStillReferenced(err)) {
-      return res.status(409).json({ message: "No se puede eliminar: tiene rutinas o noticias creadas" });
-    }
-    res.status(500).json({ error: err.message });
+    sendError(res, err);
   }
 };

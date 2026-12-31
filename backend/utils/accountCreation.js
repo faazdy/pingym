@@ -9,10 +9,16 @@ export const requireNewAccount = (body) => {
   return account;
 };
 
-/** Crea la cuenta. Hay correos antiguos con mayúsculas: se comparan sin distinguirlas. */
-export const insertAccount = async (tx, { name, email, password }, role, gymId = null) => {
-  const [existing] = await tx`SELECT id FROM users WHERE LOWER(email) = ${email}`;
+/** Hay correos antiguos con mayúsculas: se comparan sin distinguirlas. */
+export const assertEmailIsFree = async (tx, email, ownUserId = null) => {
+  const [existing] = await tx`
+    SELECT id FROM users WHERE LOWER(email) = LOWER(${email}) AND id IS DISTINCT FROM ${ownUserId}
+  `;
   if (existing) throw new RequestError(409, "El email ya está registrado");
+};
+
+export const insertAccount = async (tx, { name, email, password }, role, gymId = null) => {
+  await assertEmailIsFree(tx, email);
   const [created] = await tx`
     INSERT INTO users (gym_id, name, email, password, role)
     VALUES (${gymId}, ${name}, ${email}, ${await bcrypt.hash(password, 10)}, ${role})

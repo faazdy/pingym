@@ -1,7 +1,9 @@
 import sql from "../config/db.js";
 import { isStaffOfGym } from "../utils/access.js";
 import { parseAccount } from "../utils/account.js";
-import { isDuplicate, isStillReferenced } from "../utils/dbErrors.js";
+import { deleteAccount } from "../utils/accountDeletion.js";
+import { isDuplicate } from "../utils/dbErrors.js";
+import { sendError } from "../utils/requestError.js";
 
 // Obtener todos los clientes de un gym (admin o trainer del mismo gym)
 export const getClients = async (req, res) => {
@@ -119,21 +121,16 @@ export const deleteClient = async (req, res) => {
   try {
     const { id_user } = req.params;
 
-    const result = await sql`
-      DELETE FROM users
-      WHERE id = ${id_user} AND gym_id = ${req.user.gym_id} AND role = 'client'
-      RETURNING id
-    `;
-
-    if (result.length === 0) {
-      return res.status(404).json({ message: "Cliente no encontrado" });
-    }
-
+    await deleteAccount(
+      (tx) => tx`
+        SELECT id FROM users
+        WHERE id = ${id_user} AND gym_id = ${req.user.gym_id} AND role = 'client'
+        FOR UPDATE
+      `,
+      { notFound: "Cliente no encontrado", inUse: "No se puede eliminar: tiene progreso, asistencia o rutinas registradas" },
+    );
     res.json({ message: "Cliente eliminado correctamente" });
   } catch (error) {
-    if (isStillReferenced(error)) {
-      return res.status(409).json({ message: "No se puede eliminar: tiene progreso, asistencia o rutinas registradas" });
-    }
-    res.status(500).json({ error: error.message });
+    sendError(res, error);
   }
 };

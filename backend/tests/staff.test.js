@@ -14,6 +14,24 @@ const addMembership = (start, end) => sql`
   INSERT INTO client_memberships (client_id, membership_id, start_date, end_date, status)
   VALUES (${ids.profileA}, ${ids.membershipA}, ${dayFromNow(start)}, ${dayFromNow(end)}, 'active')`;
 
+describe("Deleting an account that used to be independent", () => {
+  const deletions = [
+    ["a client", "client", "/api/clients"],
+    ["a trainer", "trainer", "/api/trainers"],
+    ["a user", "client", "/api/auth/user"],
+  ];
+  for (const [name, role, path] of deletions) {
+    test(`${name}: the private exercises do not reach the global catalog`, async () => {
+      await sql`INSERT INTO exercises (name, created_by) VALUES ('Private', ${ids.soloTwo})`;
+      await sql`UPDATE users SET gym_id = ${ids.gymA}, role = ${role} WHERE id = ${ids.soloTwo}`;
+
+      assert.equal((await request("DELETE", `${path}/${ids.soloTwo}`, users.adminA)).status, 200);
+
+      assert.equal((await rows("exercises", { name: "Private" })).length, 0);
+    });
+  }
+});
+
 describe("Client list", () => {
   const list = async () => {
     const response = await request("GET", `/api/clients/${ids.gymA}`, users.trainerA);

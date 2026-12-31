@@ -20,6 +20,7 @@ CREATE TABLE users (
   password TEXT NOT NULL,
   role TEXT CHECK (role IN ('superadmin','admin','trainer', 'client')) DEFAULT 'client',
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  password_changed_at TIMESTAMPTZ,
   created_at TIMESTAMP DEFAULT NOW()
 );
 

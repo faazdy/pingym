@@ -1,15 +1,19 @@
 import jwt from "jsonwebtoken";
 import sql from "../config/db.js";
 
-// El token dura días: se comprueba que la cuenta y su gym sigan activos y con los mismos permisos
-const isSessionCurrent = async ({ id, role, gym_id }) => {
+// El token dura días: se comprueba que la cuenta y su gym sigan activos, con los mismos permisos
+// y con la misma contraseña. Desactivar un gym nunca deja fuera a un superadmin.
+const isSessionCurrent = async ({ id, role, gym_id, iat }) => {
   const [user] = await sql`
-    SELECT u.role, u.gym_id, u.is_active AND COALESCE(g.is_active, TRUE) AS is_active
+    SELECT u.role, u.gym_id, u.password_changed_at,
+      u.is_active AND (u.role = 'superadmin' OR COALESCE(g.is_active, TRUE)) AS is_active
     FROM users u
     LEFT JOIN gyms g ON g.id = u.gym_id
     WHERE u.id = ${id ?? null}
   `;
-  return Boolean(user?.is_active) && user.role === role && user.gym_id === (gym_id ?? null);
+  if (!user?.is_active || user.role !== role || user.gym_id !== (gym_id ?? null)) return false;
+  // iat va en segundos enteros
+  return !user.password_changed_at || iat >= Math.floor(user.password_changed_at.getTime() / 1000);
 };
 
 export const verifyToken = async (req, res, next) => {

@@ -1,6 +1,8 @@
 import sql from "../config/db.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import { deleteAccount } from "../utils/accountDeletion.js";
+import { sendError } from "../utils/requestError.js";
 
 // ─── Register público ───────────────────────────────────────────
 // Caso 1: Cliente independiente (sin gym en el body)
@@ -155,7 +157,9 @@ export const login = async (req, res) => {
       FROM users u
       LEFT JOIN gyms g ON u.gym_id = g.id
       LEFT JOIN clients_profile cp ON cp.user_id = u.id
-      WHERE u.email = ${email}
+      WHERE LOWER(u.email) = LOWER(${email})
+      ORDER BY u.email = ${email} DESC
+      LIMIT 1
     `;
 
     if (result.length === 0) {
@@ -172,7 +176,7 @@ export const login = async (req, res) => {
     if (!user.is_active) {
       return res.status(403).json({ message: "Tu cuenta está desactivada. Habla con el administrador" });
     }
-    if (user.gym_id && !user.gym_is_active) {
+    if (user.role !== "superadmin" && user.gym_id && !user.gym_is_active) {
       return res.status(403).json({ message: "Tu gimnasio está desactivado. Habla con su administrador" });
     }
 
@@ -277,15 +281,12 @@ export const deleteUser = async (req, res) => {
   try {
     const { id_user } = req.params;
 
-    const result =
-      await sql`DELETE FROM users WHERE id = ${id_user} AND gym_id = ${req.user.gym_id} RETURNING id`;
-
-    if (result.length === 0) {
-      return res.status(404).json({ message: "Usuario no encontrado" });
-    }
-
+    await deleteAccount(
+      (tx) => tx`SELECT id FROM users WHERE id = ${id_user} AND gym_id = ${req.user.gym_id} FOR UPDATE`,
+      { notFound: "Usuario no encontrado", inUse: "No se puede eliminar: tiene progreso, asistencia, rutinas o noticias" },
+    );
     res.json({ message: "Usuario eliminado correctamente" });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    sendError(res, err);
   }
 };

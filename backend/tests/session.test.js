@@ -30,6 +30,17 @@ describe("An existing token stops working when", () => {
     });
   }
 
+  test("the password changes", async () => {
+    const oldToken = { ...users.trainerA, iat: Math.floor(Date.now() / 1000) - 60 };
+    const list = ["GET", "/api/exercises", oldToken];
+    assert.equal((await request(...list)).status, 200);
+
+    await request("PUT", `/api/superadmin/users/${ids.trainerA}`, users.superadmin, { password: "another-password" });
+
+    await assertDenied(list, 401, EXPIRED_SESSION);
+    assert.equal((await request(...anyRequest)).status, 200);
+  });
+
   test("but accounts of other gyms keep working", async () => {
     await sql`UPDATE gyms SET is_active = false WHERE id = ${ids.gymA}`;
     assert.equal((await request("GET", "/api/exercises", users.trainerB)).status, 200);
@@ -47,6 +58,12 @@ describe("Login", () => {
     const { status, body } = await login();
     assert.equal(status, 200);
     assert.equal(body.user.role, "trainer");
+  });
+
+  test("ignores the case of the email", async () => {
+    await login();
+    const body = { email: "TRAINERA@test.local", password: "correct-password" };
+    assert.equal((await request("POST", "/api/auth/login", {}, body)).status, 200);
   });
 
   test("rejects an inactive account", async () => {

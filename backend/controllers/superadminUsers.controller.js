@@ -1,13 +1,13 @@
 import bcrypt from "bcrypt";
 import sql from "../config/db.js";
 import { getPasswordError, parseAccount } from "../utils/account.js";
-import { insertAccount, requireNewAccount } from "../utils/accountCreation.js";
-import { isStillReferenced } from "../utils/dbErrors.js";
-import { closeClientMembership, closeStaffMembership, releaseLockers } from "../utils/gymMembers.js";
+import { assertEmailIsFree, insertAccount, requireNewAccount } from "../utils/accountCreation.js";
+import { deleteAccount } from "../utils/accountDeletion.js";
+import { closeClientMembership, closeStaffMembership } from "../utils/gymMembers.js";
 import { isUuid } from "../utils/isUuid.js";
 import { RequestError, sendError } from "../utils/requestError.js";
 
-const HAS_HISTORY = "No se puede eliminar: tiene rutinas, progreso, asistencia o noticias. Desactiva la cuenta";
+const USER_NOT_FOUND = "Usuario no encontrado";
 const ROLES = ["admin", "trainer", "client"];
 
 // ─── Usuarios (todos menos los superadmins) ──────────────────────
@@ -33,7 +33,7 @@ const lockUser = async (tx, id) => {
   const [user] = isUuid(id)
     ? await tx`SELECT * FROM users WHERE id = ${id} AND role <> 'superadmin' FOR UPDATE`
     : [];
-  if (!user) throw new RequestError(404, "Usuario no encontrado");
+  if (!user) throw new RequestError(404, USER_NOT_FOUND);
   return user;
 };
 
@@ -86,24 +86,28 @@ export const updateUser = async (req, res) => {
     const updated = await sql.begin(async (tx) => {
       const user = await lockUser(tx, req.params.id);
       const {
-        name = user.name, email = user.email, role = user.role, gym_id = user.gym_id, is_active = user.is_active,
+        name = user.name, email = user.email, role = user.role, is_active = user.is_active,
       } = changes;
+      // PostgreSQL devuelve los UUID en minúsculas: así se detecta si el gym cambia de verdad
+      const gym_id = changes.gym_id === undefined ? user.gym_id : (changes.gym_id?.toString().toLowerCase() ?? null);
 
       const account = parseAccount({ name, email });
       if (account.error) throw new RequestError(400, account.error);
+      if (account.email !== user.email) await assertEmailIsFree(tx, account.email, user.id);
 
       if (role !== user.role || gym_id !== user.gym_id) {
         await validateMembership(tx, { role, gym_id });
         await applyMembershipChange(tx, user, { role, gym_id });
       }
       if (changes.phone !== undefined && role === "client") {
-        const phone = String(changes.phone ?? "").trim() || null;
+        const phone = (typeof changes.phone === "string" && changes.phone.trim()) || null;
         await tx`UPDATE clients_profile SET phone = ${phone} WHERE user_id = ${user.id}`;
       }
       const [saved] = await tx`
         UPDATE users SET
           name = ${account.name}, email = ${account.email}, role = ${role}, gym_id = ${gym_id},
-          is_active = ${is_active}, password = ${newPassword || user.password}
+          is_active = ${is_active}, password = ${newPassword || user.password},
+          password_changed_at = ${newPassword ? new Date() : user.password_changed_at}
         WHERE id = ${user.id}
         RETURNING id, name, email, role, gym_id, is_active
       `;
@@ -117,26 +121,12 @@ export const updateUser = async (req, res) => {
 
 export const deleteUser = async (req, res) => {
   try {
-    await sql.begin(async (tx) => {
-      const { id } = await lockUser(tx, req.params.id);
-      // Se comprueba aquí porque algunas bases borrarían el historial en cascada
-      const [{ has_history: hasHistory }] = await tx`
-        SELECT EXISTS (SELECT 1 FROM routines WHERE trainer_id = ${id})
-          OR EXISTS (SELECT 1 FROM posts WHERE author_id = ${id})
-          OR EXISTS (SELECT 1 FROM exercise_progress ep JOIN clients_profile cp ON cp.id = ep.client_id WHERE cp.user_id = ${id})
-          OR EXISTS (SELECT 1 FROM attendance a JOIN clients_profile cp ON cp.id = a.client_id WHERE cp.user_id = ${id})
-          AS has_history
-      `;
-      if (hasHistory) throw new RequestError(409, HAS_HISTORY);
-
-      await releaseLockers(tx, id);
-      // Sin dueño ni gym pasarían a formar parte del catálogo global
-      await tx`DELETE FROM exercises WHERE created_by = ${id} AND gym_id IS NULL`;
-      await tx`DELETE FROM users WHERE id = ${id}`;
+    await deleteAccount(async (tx) => [await lockUser(tx, req.params.id)], {
+      notFound: USER_NOT_FOUND,
+      inUse: "No se puede eliminar: tiene rutinas, progreso, asistencia o noticias. Desactiva la cuenta",
     });
     res.json({ message: "Usuario eliminado" });
   } catch (error) {
-    if (isStillReferenced(error)) return res.status(409).json({ message: HAS_HISTORY });
     sendError(res, error);
   }
 };

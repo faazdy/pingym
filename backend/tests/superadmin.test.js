@@ -1,6 +1,7 @@
 // Panel del superadmin: gimnasios, usuarios y otros superadmins.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import bcrypt from "bcrypt";
 import { assertDenied, request, rows, sql, useTestApp } from "./helpers/app.js";
 import { ids, users } from "./helpers/fixtures.js";
@@ -139,6 +140,42 @@ describe("Deleting a gym", () => {
     assert.equal(kept.created_by, ids.soloOne);
   });
 
+  test("an exercise used in a routine of another gym passes to that gym", async () => {
+    const [exercise] = await sql`INSERT INTO exercises (name, gym_id) VALUES ('Gym lift', ${ids.gymA}) RETURNING id`;
+    await sql`UPDATE routines SET trainer_id = NULL WHERE id = ${ids.routineB}`;
+    await sql`INSERT INTO routine_exercises (routine_id, exercise_id) VALUES (${ids.routineB}, ${exercise.id})`;
+
+    assert.equal((await send("DELETE", `/gyms/${ids.gymA}`)).status, 200);
+
+    const [kept] = await rows("exercises", { id: exercise.id });
+    assert.equal(kept.gym_id, ids.gymB);
+    assert.equal(kept.created_by, null);
+  });
+
+  test("waits for someone who is leaving at that moment and keeps their progress", async () => {
+    let deletion;
+    await sql.begin(async (tx) => {
+      await tx`UPDATE users SET gym_id = NULL WHERE id = ${ids.clientA}`;
+      await tx`UPDATE clients_profile SET gym_id = NULL WHERE id = ${ids.profileA}`;
+      deletion = send("DELETE", `/gyms/${ids.gymA}`);
+      await sleep(300); // el borrado ya está en marcha cuando se confirma la salida
+    });
+
+    assert.equal((await deletion).status, 200);
+    assert.notEqual(await user("clientA"), undefined);
+    assert.equal((await rows("exercise_progress", { client_id: ids.profileA })).length, 1);
+  });
+
+  test("never removes a superadmin linked to the gym by hand", async () => {
+    await sql`UPDATE users SET gym_id = ${ids.gymA} WHERE id = ${ids.superadmin}`;
+    const linked = { ...users.superadmin, gym_id: ids.gymA };
+
+    assert.equal((await request("PUT", `${API}/gyms/${ids.gymA}`, linked, { is_active: false })).status, 200);
+    assert.equal((await request("DELETE", `${API}/gyms/${ids.gymA}`, linked)).status, 200);
+
+    assert.equal((await user("superadmin")).gym_id, null);
+  });
+
   test("answers 404 when it does not exist", async () => {
     await denied("DELETE", `/gyms/${ids.routineA}`, undefined, 404, "Gimnasio no encontrado");
     await denied("DELETE", "/gyms/not-an-id", undefined, 404, "Gimnasio no encontrado");
@@ -188,6 +225,41 @@ describe("Users", () => {
     assert.equal((await rows("exercise_progress", { client_id: ids.profileA })).length, 1);
   });
 
+  test("a client who changes gym loses the permission over the exercises of the previous one", async () => {
+    const [exercise] = await sql`INSERT INTO exercises (name, created_by, gym_id) VALUES ('Shared', ${ids.clientA}, ${ids.gymA}) RETURNING id`;
+
+    await send("PUT", `/users/${ids.clientA}`, { gym_id: ids.gymB });
+
+    const moved = { ...users.clientA, gym_id: ids.gymB };
+    assert.equal((await request("PUT", `/api/exercises/${exercise.id}`, moved, { name: "Hacked" })).status, 403);
+    assert.equal((await rows("exercises", { id: exercise.id }))[0].name, "Shared");
+  });
+
+  test("an own routine that others use stays in the gym, without the one who leaves", async () => {
+    const [other] = await sql`INSERT INTO clients_profile (gym_id) VALUES (${ids.gymA}) RETURNING id`;
+    for (const client of [ids.profileA, other.id]) {
+      await sql`INSERT INTO client_routines (client_id, routine_id) VALUES (${client}, ${ids.routineOfClientA})`;
+    }
+
+    await send("PUT", `/users/${ids.clientA}`, { gym_id: ids.gymB });
+
+    const [routine] = await rows("routines", { id: ids.routineOfClientA });
+    assert.equal(routine.gym_id, ids.gymA);
+    assert.equal(routine.trainer_id, null);
+    assert.equal((await rows("client_routines", { client_id: ids.profileA })).length, 0);
+    assert.equal((await rows("client_routines", { client_id: other.id })).length, 1);
+  });
+
+  test("the same gym written in uppercase is not a change of gym", async () => {
+    const [gym] = await sql`INSERT INTO gyms (name) VALUES ('Hex') RETURNING id`;
+    await sql`UPDATE users SET gym_id = ${gym.id} WHERE id = ${ids.trainerA}`;
+    await sql`UPDATE routines SET gym_id = ${gym.id} WHERE id = ${ids.routineA}`;
+
+    assert.equal((await send("PUT", `/users/${ids.trainerA}`, { gym_id: gym.id.toUpperCase() })).status, 200);
+
+    assert.equal((await rows("routines", { id: ids.routineA }))[0].trainer_id, ids.trainerA);
+  });
+
   test("a trainer who changes gym leaves the routines and loses the permission to edit them", async () => {
     assert.equal((await send("PUT", `/users/${ids.trainerA}`, { role: "trainer", gym_id: ids.gymB })).status, 200);
 
@@ -215,7 +287,7 @@ describe("Users", () => {
   test("rejects an invalid edit without changing anything", async () => {
     const path = `/users/${ids.clientA}`;
     await denied("PUT", path, { name: "" }, 400, "Nombre y correo son requeridos");
-    await denied("PUT", path, { email: "adminB@test.local" }, 409, "El email ya está registrado");
+    await denied("PUT", path, { email: "ADMINB@test.local" }, 409, "El email ya está registrado");
     await denied("PUT", path, { password: "short" }, 400, "La contraseña debe tener al menos 8 caracteres");
     await denied("PUT", path, { is_active: 0 }, 400, "El estado debe ser verdadero o falso");
     await denied("PUT", path, { role: "superadmin" }, 400, "Rol inválido");
