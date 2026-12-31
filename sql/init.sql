@@ -17,7 +17,7 @@ CREATE TABLE users (
   name TEXT NOT NULL,
   email TEXT UNIQUE NOT NULL,
   password TEXT NOT NULL,
-  role TEXT CHECK (role IN ('admin','trainer', 'client')) DEFAULT 'client',
+  role TEXT CHECK (role IN ('superadmin','admin','trainer', 'client')) DEFAULT 'client',
   created_at TIMESTAMP DEFAULT NOW()
 );
 
@@ -75,8 +75,13 @@ CREATE TABLE exercises (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL,
   muscle_group TEXT,
-  description TEXT
+  description TEXT,
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  gym_id UUID REFERENCES gyms(id) ON DELETE CASCADE
 );
+
+CREATE INDEX idx_exercises_created_by ON exercises(created_by);
+CREATE INDEX idx_exercises_gym_id ON exercises(gym_id);
 
 
 CREATE TABLE routines (
