@@ -230,168 +230,18 @@
         </div>
       </template>
 
-      <!-- Cliente de gym -->
-      <template v-else-if="auth.isClient && auth.hasGym">
-        <header class="topbar">
-          <div>
-            <h1 class="topbar__title">{{ auth.user?.gym_name }}</h1>
-            <p class="topbar__sub">Hola, <span class="info-important">{{ auth.user?.name }}</span></p>
-          </div>
-        </header>
-
-        <div class="dashboard__body">
-          <div class="row row--2">
-            <div class="widget widget--dark" v-if="activeMembership">
-              <p class="widget__label">Membresía activa</p>
-              <p class="widget__big-number">{{ activeMembership.days_remaining ?? 0 }}</p>
-              <p class="widget__hint">días restantes · {{ activeMembership.membership_name }}</p>
-              <div class="membership-bar">
-                <div class="membership-bar__fill" :style="{ width: membershipProgress + '%' }"></div>
-              </div>
-            </div>
-            <div class="widget widget--dark widget--empty" v-else>
-              <p class="widget__label">Membresía</p>
-              <p class="widget__big-number widget__big-number--muted">—</p>
-              <p class="widget__hint">Sin membresía activa</p>
-            </div>
-            <div class="widget widget--cta w-bg-client1">
-              <div>
-                <h3 class="widget__cta-title">Tu rutina te espera</h3>
-                <p class="widget__cta-sub">Revisa los ejercicios asignados por tu entrenador.</p>
-              </div>
-              <router-link class="cta-btn" to="/routines">Ver rutina</router-link>
-            </div>
-          </div>
-
-          <div class="widget">
-            <p class="widget__label">Mis accesos</p>
-            <div class="quick-grid">
-
-              <router-link class="quick-item w-bg-2" to="/routines">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/routine.png" alt="">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Mi rutina</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-
-              <router-link class="quick-item w-bg-1" to="/progress">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/records.png" alt="">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Mi progreso</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-
-              <router-link class="quick-item w-bg-1" to="/attendance">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/clients.png" alt="">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Mi asistencia</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-
-              <router-link class="quick-item w-bg-1" to="/lockers">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/locker.png" alt="">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Mi casillero</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-
-              <router-link class="quick-item w-bg-1" to="/posts">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/blog.png" alt="">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Blog del gym</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-
-            </div>
-          </div>
-        </div>
-      </template>
-
-      <!-- Independiente -->
-      <template v-else-if="auth.isIndependiente">
-        <header class="topbar">
-          <div>
-            <h1 class="topbar__title">PinGym</h1>
-            <p class="topbar__sub">Hola, <span class="info-important">{{ auth.user?.name }}</span></p>
-          </div>
-        </header>
-
-        <div class="dashboard__body">
-          <div class="widget widget--cta w-bg-client2">
-            <div>
-              <h3 class="widget__cta-title">Controla tu entrenamiento</h3>
-              <p class="widget__cta-sub">Crea rutinas y registra tu progreso sin necesidad de un gym.</p>
-            </div>
-            <router-link class="cta-btn" to="/routines">Mis rutinas</router-link>
-          </div>
-
-          <div class="widget">
-            <p class="widget__label">Accesos</p>
-            <div class="quick-grid quick-grid--half">
-
-              <router-link class="quick-item w-bg-2" to="/routines">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/routine.png" alt="">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Mis rutinas</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-
-              <router-link class="quick-item w-bg-1" to="/progress">
-                <div class="img">
-                  <img src="../../assets/images/content/widgets/records.png" alt="">
-                </div>
-                <div class="text">
-                  <span class="quick-item__name">Mi progreso</span>
-                  <span class="quick-item__arrow">→</span>
-                </div>
-              </router-link>
-
-            </div>
-          </div>
-        </div>
-      </template>
     </main>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, onMounted } from "vue";
 import AppSidebar from "../../components/Nav.vue";
 import { useAuthStore } from "../../stores/auth.store";
 import api from "../../services/api";
 
 const auth = useAuthStore();
 const stats = ref({ clients: 0, activeMemberships: 0, routines: 0, trainers: 0 });
-const clientMemberships = ref([]);
-
-const activeMembership = computed(() =>
-  clientMemberships.value.find(m => m.status === "active") || null
-);
-
-const membershipProgress = computed(() => {
-  if (!activeMembership.value) return 0;
-  const total = activeMembership.value.duration_days || 30;
-  const remaining = activeMembership.value.days_remaining ?? 0;
-  return Math.max(0, Math.min(100, (remaining / total) * 100));
-});
 
 async function fetchStats() {
   if (!auth.hasGym) return;
@@ -424,17 +274,8 @@ async function fetchStats() {
   } catch (err) { console.error(err); }
 }
 
-async function fetchClientMemberships() {
-  if (!auth.user?.client_profile_id || !auth.hasGym) return;
-  try {
-    const { data } = await api.get(`/memberships/client/${auth.user.client_profile_id}`);
-    clientMemberships.value = data || [];
-  } catch (_) { clientMemberships.value = []; }
-}
-
 onMounted(() => {
-  if (auth.isAdmin || auth.isTrainer) fetchStats();
-  if (auth.isClient && auth.hasGym) fetchClientMemberships();
+  fetchStats();
 });
 </script>
 
@@ -519,19 +360,6 @@ onMounted(() => {
   background-repeat: no-repeat !important;
 }
 
-.w-bg-client1{
-  background-image: url('../../assets/images/content/widgets/clientw1.png') !important;
-  background-size: cover !important;
-  background-position: center !important;
-  background-repeat: no-repeat !important;
-}
-.w-bg-client2{
-  background-image: url('../../assets/images/content/widgets/clientw2.png') !important;
-  background-size: cover !important;
-  background-position: center !important;
-  background-repeat: no-repeat !important;
-}
-
 .widget__label {
   font-family: var(--font-mono);
   font-size: 10px;
@@ -574,10 +402,6 @@ onMounted(() => {
   background-color: #caf0f8;
   color: #0077b6;
   border: 0;
-}
-
-.widget__big-number--muted {
-  color: rgba(255, 255, 255, 0.2);
 }
 
 /* ── Stat widget ── */
@@ -638,23 +462,6 @@ onMounted(() => {
 .cta-btn:hover {
   background: #333;
 }
-
-/* ── Membership bar ── */
-.membership-bar {
-  height: 3px;
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  overflow: hidden;
-  margin-top: 12px;
-}
-
-.membership-bar__fill {
-  height: 100%;
-  background: #fff;
-  border-radius: 999px;
-  transition: width 0.6s ease;
-}
-
 
 /* ── Responsive ── */
 @media (max-width: 900px) {

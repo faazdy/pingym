@@ -6,13 +6,13 @@
 
         <div class="page__header">
           <div>
-            <span class="page__tag">{{ auth.isAdmin || auth.isTrainer ? 'Control' : 'Mi historial' }}</span>
-            <h1 class="page__title">{{ auth.isAdmin || auth.isTrainer ? 'Asistencia' : 'Mi asistencia' }}</h1>
+            <span class="page__tag">Control</span>
+            <h1 class="page__title">Asistencia</h1>
           </div>
-          <button v-if="auth.isAdmin || auth.isTrainer" class="btn primary" @click="showCheckInModal = true">Check-in</button>
+          <button class="btn primary" @click="showCheckInModal = true">Check-in</button>
         </div>
 
-        <div class="toolbar" v-if="auth.isAdmin || auth.isTrainer">
+        <div class="toolbar">
           <div class="toolbar-filters">
             <input type="date" class="field__input filter-input" v-model="filterDay" @change="fetchHistory" />
             <span class="filter-divider">o</span>
@@ -20,10 +20,6 @@
           </div>
           <span class="section__count">{{ attendance.length }} registros</span>
         </div>
-        <div v-else class="toolbar">
-          <span class="section__count">{{ attendance.length }} registros</span>
-        </div>
-
         <div class="table-wrap">
           <table class="table">
             <thead>
@@ -38,7 +34,7 @@
                 <td colspan="3" class="table__empty">Cargando...</td>
               </tr>
               <tr v-else-if="attendance.length === 0">
-                <td colspan="3" class="table__empty">{{ auth.isAdmin || auth.isTrainer ? 'No hay registros para el filtro seleccionado' : 'Aún no tienes registros de asistencia' }}</td>
+                <td colspan="3" class="table__empty">No hay registros para el filtro seleccionado</td>
               </tr>
               <tr v-for="a in attendance" :key="a.id" class="table__row">
                 <td class="table__name">{{ a.client_name }}</td>
@@ -49,7 +45,7 @@
           </table>
         </div>
 
-        <div v-if="(auth.isAdmin || auth.isTrainer) && showCheckInModal" class="modal-overlay" @click.self="showCheckInModal = false">
+        <div v-if="showCheckInModal" class="modal-overlay" @click.self="showCheckInModal = false">
           <div class="modal">
             <div class="modal__header">
               <h2 class="modal__title">Check-in de cliente</h2>
@@ -139,24 +135,10 @@ async function fetchClients() {
   } catch (err) { console.error(err); }
 }
 
-async function fetchMyAttendance() {
-  loading.value = true;
-  try {
-    const { data } = await api.get("/attendance/my");
-    attendance.value = data;
-  } catch (err) { console.error(err); }
-  finally { loading.value = false; }
-}
-
 onMounted(() => {
-  if (auth.isAdmin || auth.isTrainer) {
-    const today = new Date().toISOString().slice(0, 10);
-    filterDay.value = today;
-    fetchHistory();
-    fetchClients();
-  } else {
-    fetchMyAttendance();
-  }
+  filterDay.value = new Date().toISOString().slice(0, 10);
+  fetchHistory();
+  fetchClients();
 });
 </script>
 

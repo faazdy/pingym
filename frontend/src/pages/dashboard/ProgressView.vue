@@ -7,12 +7,12 @@
         <div class="page__header">
           <div>
             <span class="page__tag">Entrenamiento</span>
-            <h1 class="page__title">{{ auth.isClient && !auth.isAdmin ? 'Mi progreso' : 'Progreso' }}</h1>
+            <h1 class="page__title">Progreso</h1>
           </div>
-          <button class="btn primary" @click="openProgressModal">+ Registrar progreso</button>
+          <button class="btn primary" @click="showModal = true">+ Registrar progreso</button>
         </div>
 
-        <div class="toolbar" v-if="auth.isAdmin || auth.isTrainer">
+        <div class="toolbar">
           <div class="field" style="max-width: 280px;">
             <label class="field__label">Cliente</label>
             <select class="field__input" v-model="selectedClientId" @change="fetchProgress">
@@ -22,10 +22,6 @@
           </div>
           <span class="section__count">{{ progress.length }} registros</span>
         </div>
-        <div v-else class="toolbar">
-          <span class="section__count">{{ progress.length }} registros</span>
-        </div>
-
         <div class="table-wrap">
           <table class="table">
             <thead>
@@ -41,7 +37,7 @@
               <tr v-if="progressLoading">
                 <td colspan="5" class="table__empty">Cargando...</td>
               </tr>
-              <tr v-else-if="!selectedClientId && (auth.isAdmin || auth.isTrainer)">
+              <tr v-else-if="!selectedClientId">
                 <td colspan="5" class="table__empty">Selecciona un cliente para ver su progreso</td>
               </tr>
               <tr v-else-if="progress.length === 0">
@@ -65,7 +61,7 @@
               <button class="modal__close" @click="closeModal">✕</button>
             </div>
             <form class="modal__form" @submit.prevent="handleSubmit">
-              <div class="field" v-if="auth.isAdmin || auth.isTrainer">
+              <div class="field">
                 <label class="field__label">Cliente</label>
                 <select class="field__input" v-model="form.client_id" required>
                   <option value="">Selecciona un cliente</option>
@@ -153,7 +149,10 @@ async function fetchExercises() {
 
 async function handleSubmit() {
   formError.value = "";
-  if (form.value.weight == null && form.value.reps == null) {
+  // Un campo que se borra queda como texto vacío, y la API solo acepta números
+  const weight = form.value.weight === "" ? null : form.value.weight;
+  const reps = form.value.reps === "" ? null : form.value.reps;
+  if (weight === null && reps === null) {
     formError.value = "Indica al menos peso o repeticiones";
     return;
   }
@@ -161,22 +160,14 @@ async function handleSubmit() {
     await api.post("/progress", {
       client_id: form.value.client_id,
       exercise_id: form.value.exercise_id,
-      weight: form.value.weight ?? null,
-      reps: form.value.reps ?? null,
+      weight,
+      reps,
     });
     closeModal();
     fetchProgress();
-    if (selectedClientId.value === form.value.client_id) fetchProgress();
   } catch (err) {
     formError.value = err.response?.data?.message || "Error al guardar";
   }
-}
-
-function openProgressModal() {
-  if (auth.isClient && auth.user?.client_profile_id) {
-    form.value.client_id = auth.user.client_profile_id;
-  }
-  showModal.value = true;
 }
 
 function closeModal() {
@@ -186,12 +177,7 @@ function closeModal() {
 }
 
 onMounted(() => {
-  if (auth.isAdmin || auth.isTrainer) {
-    fetchClients();
-  } else if (auth.user?.client_profile_id) {
-    selectedClientId.value = auth.user.client_profile_id;
-    fetchProgress();
-  }
+  fetchClients();
   fetchExercises();
 });
 </script>

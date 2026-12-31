@@ -8,18 +8,16 @@
           <div class="page__header-left">
             <span class="page__tag">Entrenamiento</span>
             <h1 class="page__title">
-              {{ auth.isAdmin || auth.isTrainer ? 'Rutinas' : 'Mis rutinas' }}
+              Rutinas
             </h1>
           </div>
           <div class="btns-actions">
             <button class="btn secundary" @click="showCreateExerciseModal = true">+ Ejercicio</button>
-            <button v-if="auth.hasGym && (auth.isAdmin || auth.isTrainer)" class="btn secundary" @click="showAssignModal = true">Asignar</button>
+            <button class="btn secundary" @click="showAssignModal = true">Asignar</button>
             <button class="btn primary" @click="showModal = true">+ Nueva rutina</button>
           </div>
         </div>
 
-        <!-- Admin / Trainer: lista simple -->
-        <template v-if="auth.isAdmin || auth.isTrainer">
           <div class="cards-list" v-if="!loading && routines.length > 0">
             <div v-for="r in routines" :key="r.id" class="card-row">
               <div class="routine-card__info">
@@ -37,55 +35,6 @@
           </div>
           <div v-else-if="loading" class="empty">Cargando...</div>
           <div v-else class="empty">No hay rutinas. Crea una para empezar.</div>
-        </template>
-
-        <!-- Cliente / Independiente: dos secciones -->
-        <template v-else>
-          <template v-if="loading">
-            <div class="empty">Cargando...</div>
-          </template>
-          <template v-else>
-
-            <!-- Rutinas asignadas por el trainer (solo clientes de gym) -->
-            <div class="section" v-if="auth.isClient && auth.hasGym">
-              <p class="section__title">Asignadas por tu entrenador</p>
-              <div class="cards-list" v-if="assignedRoutines.length > 0">
-                <div v-for="r in assignedRoutines" :key="r.id" class="card-row">
-                  <div class="routine-card__info">
-                    <p class="routine-card__name">{{ r.routine_name || r.name }}</p>
-                    <p class="routine-card__desc">{{ r.description || "Sin descripción" }}</p>
-                    <span class="routine-card__trainer">{{ r.trainer_name || "—" }}</span>
-                  </div>
-                  <div class="routine-card__actions">
-                    <button class="action-btn" @click="openExercises(r)">Ver ejercicios</button>
-                  </div>
-                </div>
-              </div>
-              <div v-else class="empty-inline">Ninguna rutina asignada aún</div>
-            </div>
-
-            <!-- Mis rutinas personales -->
-            <div class="section">
-              <p class="section__title">Mis rutinas personales</p>
-              <div class="cards-list" v-if="personalRoutines.length > 0">
-                <div v-for="r in personalRoutines" :key="r.id" class="card-row">
-                  <div class="routine-card__info">
-                    <p class="routine-card__name">{{ r.name }}</p>
-                    <p class="routine-card__desc">{{ r.description || "Sin descripción" }}</p>
-                    <span class="routine-card__trainer">Creada por mí</span>
-                  </div>
-                  <div class="routine-card__actions">
-                    <button class="action-btn" @click="openExercises(r)">Ver</button>
-                    <button class="action-btn" @click="openAddExercise(r)">+ Ejercicio</button>
-                    <button class="action-btn action-btn--danger" @click="handleDeleteRoutine(r)">Eliminar</button>
-                  </div>
-                </div>
-              </div>
-              <div v-else class="empty-inline">No tienes rutinas personales. Crea una con el botón de arriba.</div>
-            </div>
-
-          </template>
-        </template>
 
         <!-- Modal nueva rutina -->
         <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
@@ -193,7 +142,6 @@
                 </div>
                 <span class="exercises-list__meta">{{ ex.sets }}×{{ ex.reps }}{{ ex.suggested_weight ? ` · ${ex.suggested_weight} kg` : "" }}</span>
                 <button
-                  v-if="auth.isAdmin || auth.isTrainer || canEditRoutine(selectedRoutine)"
                   class="action-btn action-btn--danger"
                   @click="handleRemoveExercise(selectedRoutine.routine_id || selectedRoutine.id, ex.id)"
                 >✕</button>
@@ -277,16 +225,6 @@ const assignForm = ref({ client_id: "", routine_id: "" });
 const addExerciseForm = ref({ exercise_id: "", sets: "", reps: "", suggested_weight: "" });
 const createExerciseForm = ref({ name: "", muscle_group: "", description: "" });
 
-// Rutinas asignadas por el trainer (tienen routine_id del client_routines)
-const assignedRoutines = computed(() =>
-  routines.value.filter(r => r.assigned_at)
-);
-
-// Rutinas personales creadas por el usuario
-const personalRoutines = computed(() =>
-  routines.value.filter(r => !r.assigned_at)
-);
-
 const exerciseGroups = computed(() => {
   const groups = {};
   exercises.value.forEach(ex => {
@@ -297,23 +235,11 @@ const exerciseGroups = computed(() => {
   return Object.entries(groups).map(([label, items]) => ({ label, items }));
 });
 
-// Una rutina es editable si el usuario la creó o es del gym
-function canEditRoutine(r) {
-  if (!r) return false;
-  if (auth.isAdmin || auth.isTrainer) return true;
-  return !r.assigned_at; // Solo las personales son editables por el cliente
-}
-
 async function fetchRoutines() {
   loading.value = true;
   try {
-    if (auth.isAdmin || auth.isTrainer) {
-      const { data } = await api.get(`/routines/gym/${auth.user?.gym_id}`);
-      routines.value = data;
-    } else {
-      const { data } = await api.get("/routines/my");
-      routines.value = data || [];
-    }
+    const { data } = await api.get(`/routines/gym/${auth.user?.gym_id}`);
+    routines.value = data;
   } catch (err) { console.error(err); }
   finally { loading.value = false; }
 }
@@ -457,24 +383,11 @@ function closeCreateExerciseModal() {
 onMounted(() => {
   fetchRoutines();
   fetchExercises();
-  if (auth.isAdmin || auth.isTrainer) fetchClients();
+  fetchClients();
 });
 </script>
 
 <style scoped>
-.section { display: flex; flex-direction: column; gap: 10px; }
-
-.empty-inline {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--color-text-muted);
-  padding: 20px 16px;
-  background: var(--color-surface);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-lg);
-  text-align: center;
-}
-
 .exercises-list {
   list-style: none;
   padding: 0;

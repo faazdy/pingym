@@ -514,15 +514,19 @@ const { data } = await api.post('/auth/register', body)
 | Ruta | Vista | Requisitos |
 |------|-------|------------|
 | `/login`, `/register` | Login, Register | Invitado (si ya hay sesión → dashboard o superadmin) |
-| `/dashboard` | Dashboard | Auth |
+| `/dashboard` | client/HomeView (cliente) o Dashboard (staff) | Auth |
 | `/clients` | ClientPage | Auth, gym, admin o trainer |
 | `/trainers` | TrainersView | Auth, gym, admin o trainer |
 | `/memberships` | MembershipsView | Auth, gym, admin |
-| `/routines` | RoutinesView | Auth |
-| `/attendance` | AttendanceView | Auth, gym |
-| `/lockers` | LockersView | Auth, gym |
-| `/progress` | ProgressView | Auth |
-| `/posts` | PostsView | Auth, gym |
+| `/routines` | client/RoutinesView o RoutinesView | Auth |
+| `/routines/:routine_id` | client/RoutineDetailView | Auth, cliente |
+| `/exercises` | client/ExercisesView; con `?routine=<id>` agrega a esa rutina | Auth, cliente |
+| `/my-gym` | client/MyGymView | Auth, gym, cliente |
+| `/attendance` | AttendanceView | Auth, gym, staff (cliente → `/my-gym`) |
+| `/lockers` | LockersView | Auth, gym, staff (cliente → `/my-gym`) |
+| `/progress` | client/ProgressView o ProgressView | Auth |
+| `/progress/:exercise_id` | client/ExerciseProgressView | Auth, cliente |
+| `/posts` | PostsView | Auth, gym, staff (cliente → `/my-gym`) |
 | `/qr` | QrView | Auth, gym, admin |
 | `/superadmin` | SuperAdminView | Auth, superadmin |
 
