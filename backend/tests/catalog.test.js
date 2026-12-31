@@ -104,6 +104,21 @@ describe("S16: exercise visibility", () => {
     }
   });
 
+  test("each exercise keeps its own targets, and missing ones stay empty", async () => {
+    const response = await request("POST", "/api/routines", users.soloOne, {
+      name: "Targets",
+      exercises: [
+        { exercise_id: ids.exercise, sets: 4, reps: 8, suggested_weight: 62.5 },
+        { exercise_id: ids.exercise, sets: 3 },
+      ],
+    });
+
+    assert.equal(response.status, 201);
+    const saved = await rows("routine_exercises", { routine_id: response.body.id });
+    const targets = saved.map(({ sets, reps, suggested_weight }) => [sets, reps, suggested_weight]);
+    assert.deepEqual(targets.sort((a, b) => b[0] - a[0]), [[4, 8, "62.5"], [3, null, null]]);
+  });
+
   test("the same exercise can be repeated, in any letter case", async () => {
     const repeated = [extra.gymA, extra.gymA, extra.gymA.toUpperCase()];
     const response = await request(...createRoutine(users.trainerA, repeated));

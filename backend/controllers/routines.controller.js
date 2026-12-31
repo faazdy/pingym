@@ -19,11 +19,17 @@ const getAssignmentError = async (user, routineId, clientId) => {
 
 const EXERCISE_NOT_FOUND = { message: "Ejercicio no encontrado" };
 
-const insertRoutineExercise = (db, routineId, { exercise_id, sets, reps, suggested_weight }) => db`
-  INSERT INTO routine_exercises (routine_id, exercise_id, sets, reps, suggested_weight)
-  VALUES (${routineId}, ${exercise_id}, ${sets ?? null}, ${reps ?? null}, ${suggested_weight ?? null})
-  RETURNING *
-`;
+// Inserta todos los ejercicios en una sola consulta para no retener la conexión
+const insertRoutineExercises = (db, routineId, items) => {
+  const newRows = items.map(({ exercise_id, sets, reps, suggested_weight }) => ({
+    routine_id: routineId,
+    exercise_id,
+    sets: sets ?? null,
+    reps: reps ?? null,
+    suggested_weight: suggested_weight ?? null,
+  }));
+  return db`INSERT INTO routine_exercises ${db(newRows)} RETURNING *`;
+};
 
 // Listar rutinas de un gym (admin o trainer del mismo gym)
 export const getRoutinesByGym = async (req, res) => {
@@ -75,9 +81,7 @@ export const createRoutine = async (req, res) => {
         VALUES (${gym_id}, ${name}, ${description || null}, ${effectiveTrainerId})
         RETURNING *
       `;
-      for (const item of items) {
-        await insertRoutineExercise(tx, created.id, item);
-      }
+      if (items.length > 0) await insertRoutineExercises(tx, created.id, items);
       return created;
     });
     res.status(201).json(routine);
@@ -224,7 +228,7 @@ export const addExerciseToRoutine = async (req, res) => {
       return res.status(404).json(EXERCISE_NOT_FOUND);
     }
 
-    const [created] = await insertRoutineExercise(sql, routine_id, req.body);
+    const [created] = await insertRoutineExercises(sql, routine_id, [req.body]);
     res.status(201).json(created);
   } catch (error) {
     res.status(500).json({ error: error.message });
