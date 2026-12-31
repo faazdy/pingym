@@ -62,6 +62,7 @@ gymsaas/
 │   │                      #   lockers, progress, posts, exercises, qr,
 │   │                      #   trainers, superadmin
 │   ├── controllers/
+│   ├── utils/             # permisos, cuentas, fechas, salida y borrado de gyms
 │   └── middleware/auth.middleware.js
 ├── frontend/
 │   ├── src/
@@ -70,11 +71,13 @@ gymsaas/
 │   │   ├── services/api.js  # Axios con baseURL e interceptores
 │   │   ├── stores/auth.store.js
 │   │   ├── router/routes.js
-│   │   └── pages/           # Login, Register, SuperAdminView, dashboard/*
+│   │   ├── components/      # shared/ y una carpeta por área: client/, staff/, superadmin/
+│   │   └── pages/           # Login, Register, client/*, dashboard/* (staff), superadmin/*
 │   ├── .env
 │   └── vite.config.js
 ├── sql/
-│   └── init.sql            # Schema de la base de datos
+│   ├── init.sql            # Schema de la base de datos
+│   └── migration_*.sql     # Cambios para bases ya creadas, se ejecutan a mano
 └── docs/
     ├── index.html          # Documentación (HTML)
     └── README.md           # Esta documentación (Markdown)
@@ -156,6 +159,8 @@ Si prefieres usar una base de datos ya desplegada (por ejemplo Supabase): crea e
 DATABASE_URL=postgresql://usuario:password@host:puerto/nombre_base
 ```
 
+Si la base ya existía, ejecuta las migraciones de `sql/` que le falten **antes** de desplegar el backend. Sin `migration_account_access.sql` no funciona el inicio de sesión.
+
 ### 4. Arrancar backend y frontend
 
 ```bash
@@ -169,6 +174,19 @@ npm run start:frontend
 Backend quedará en `http://localhost:3000`, frontend en `http://localhost:5173`.
 
 > ✅ En la consola del backend deberías ver: `Servidor corriendo en puerto 3000` y `DB conectada: [...]`
+
+### 5. Ejecutar las pruebas del backend
+
+Requiere Node 21 o superior, Docker y las dependencias del backend instaladas. Las pruebas usan un Postgres desechable en `127.0.0.1:55432`, sin tocar tu base de desarrollo.
+
+```bash
+cd backend
+npm run test:db                # levanta el contenedor pingym_test_db (tarda unos segundos)
+npm test
+docker stop pingym_test_db     # al terminar; el contenedor y sus datos se eliminan
+```
+
+La suite **borra y recrea el esquema** de la base que use. Puedes indicar otra con `TEST_DATABASE_URL`, pero solo se acepta si el host es `localhost` o `127.0.0.1`, el nombre termina en `_test` y la URL no lleva parámetros.
 
 ---
 
@@ -185,13 +203,13 @@ Registro, login y CRUD de usuarios y gyms.
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
 | POST | `/api/auth/register` | Público | Registro de cliente. (1) Sin `gym`: usuario independiente sin gym. (2) Con `gym` = UUID string: cliente vinculado a gym existente (registro por QR) |
-| POST | `/api/auth/login` | Público | Login. Body: `{ email, password }`. Devuelve `{ token, user }`. JWT 7 días |
-| GET | `/api/auth/gym-info/:gym_id` | Público | Datos básicos del gym para la pantalla de registro por QR (`id`, `name`) |
+| POST | `/api/auth/login` | Público | Login. Body: `{ email, password }`. No distingue mayúsculas en el correo. Devuelve `{ token, user }`. JWT 7 días. 403 si la cuenta o su gym están desactivados |
+| GET | `/api/auth/gym-info/:gym_id` | Público | Datos básicos del gym para la pantalla de registro por QR (`id`, `name`). 404 si el gym está desactivado |
 | POST | `/api/auth/register-user` | 🔒 Admin | Registrar trainer o client. Body: `name`, `email`, `password`, `role` (trainer \| client), opc. `phone`, `address`, `eps`, `emergency_contact` |
 | PUT | `/api/auth/gym/:id_gym` | 🔒 Admin | Actualizar gym. Body: `name_gym`, `address`, `phone` |
 | DELETE | `/api/auth/gym/:id_gym` | 🔒 Admin | Eliminar gym (cascada) |
 | PUT | `/api/auth/user/:id_user` | 🔒 Admin | Actualizar usuario. Body: `name`, `email` |
-| DELETE | `/api/auth/user/:id_user` | 🔒 Admin | Eliminar usuario (cascada) |
+| DELETE | `/api/auth/user/:id_user` | 🔒 Admin | Eliminar usuario. 409 si tiene progreso, asistencia, rutinas o noticias |
 
 > ⚠️ La creación de un nuevo gym con su admin ya **no** se realiza desde `/api/auth/register`. Esta operación es exclusiva del módulo [Superadmin](#superadmin----apisuperadmin).
 
@@ -237,12 +255,23 @@ Registro, login y CRUD de usuarios y gyms.
 
 ### Superadmin — `/api/superadmin`
 
-Exclusivo para el rol `superadmin`. Permite gestionar todos los gyms de la plataforma.
+Exclusivo para el rol `superadmin`. Permite gestionar los gyms, los usuarios y los demás superadmins.
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
 | POST | `/api/superadmin/create-gym` | 🔒 Superadmin | Crear un nuevo gym junto con su admin. Body: `gym` (`name`, `address?`, `phone?`) y `admin` (`name`, `email`, `password`) |
-| GET | `/api/superadmin/gyms` | 🔒 Superadmin | Listar todos los gyms con su admin principal |
+| GET | `/api/superadmin/gyms` | 🔒 Superadmin | Listar todos los gyms con su estado y su admin principal |
+| PUT | `/api/superadmin/gyms/:id` | 🔒 Superadmin | Cambia solo lo que recibe: `name`, `address`, `phone`, `is_active` y el administrador, con `admin_id` (alguien del equipo del gym) o `admin` (`name`, `email`, `password`). El admin anterior pasa a trainer |
+| DELETE | `/api/superadmin/gyms/:id` | 🔒 Superadmin | Eliminar el gym con su gente y todos sus datos |
+| GET | `/api/superadmin/stats` | 🔒 Superadmin | Totales: `gyms`, `active_gyms`, `users`, `clients`, `routines` |
+| GET | `/api/superadmin/users` | 🔒 Superadmin | Todos los usuarios menos los superadmins, con `gym_name`, `phone` e `is_active` |
+| PUT | `/api/superadmin/users/:id` | 🔒 Superadmin | Cambia solo lo que recibe: `name`, `email`, `phone` (clientes), `role` (admin \| trainer \| client), `gym_id` (null = independiente, solo client), `is_active`, `password` |
+| DELETE | `/api/superadmin/users/:id` | 🔒 Superadmin | Eliminar un usuario. 409 si tiene rutinas, progreso, asistencia o noticias |
+| GET | `/api/superadmin/superadmins` | 🔒 Superadmin | Listar los superadmins |
+| POST | `/api/superadmin/superadmins` | 🔒 Superadmin | Crear otro. Body: `name`, `email`, `password` |
+| DELETE | `/api/superadmin/superadmins/:id` | 🔒 Superadmin | Quitar el acceso (borra la cuenta). 409 si es la propia |
+
+Las contraseñas que se definen aquí tienen al menos 8 caracteres.
 
 **create-gym — Body:**
 
@@ -265,7 +294,7 @@ Exclusivo para el rol `superadmin`. Permite gestionar todos los gyms de la plata
 
 ```json
 {
-  "gym": { "id": "...", "name": "Iron Gym", "address": "...", "phone": "...", "created_at": "..." },
+  "gym": { "id": "...", "name": "Iron Gym", "address": "...", "phone": "...", "is_active": true, "created_at": "..." },
   "admin": { "id": "...", "name": "Admin Iron", "email": "...", "role": "admin", "gym_id": "..." }
 }
 ```
@@ -279,6 +308,7 @@ Exclusivo para el rol `superadmin`. Permite gestionar todos los gyms de la plata
     "name": "Iron Gym",
     "address": "...",
     "phone": "...",
+    "is_active": true,
     "created_at": "...",
     "admin": { "id": "...", "name": "Admin Iron", "email": "admin@irongym.com" }
   }
@@ -293,10 +323,10 @@ Todos requieren JWT. Admin o trainer: mismo gym. Cliente: solo su propio perfil 
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| GET | `/api/clients/:gym_id` | Admin/Trainer | Lista de clientes del gym con perfil, membresía activa y días restantes |
+| GET | `/api/clients/:gym_id` | Admin/Trainer | Clientes del gym con perfil, plan vigente (`membership_name`, `days_remaining`), `locker_number` y `progress_count` |
 | GET | `/api/clients/detail/:id_client` | JWT | Un cliente por ID de perfil. Cliente solo el suyo |
-| PUT | `/api/clients/detail/:id_client` | Admin | Actualizar perfil. Body: `phone`, `address`, `eps`, `emergency_contact` |
-| DELETE | `/api/clients/:id_user` | Admin | Eliminar cliente (parámetro es `user_id`) |
+| PUT | `/api/clients/detail/:id_client` | Admin | Actualizar perfil. Body: `phone`, `address`, `eps`, `emergency_contact` y, opcional, `name` con `email` |
+| DELETE | `/api/clients/:id_user` | Admin | Eliminar cliente (parámetro es `user_id`). 409 si tiene historial |
 
 ---
 
@@ -306,10 +336,10 @@ Todos requieren JWT. Admin o trainer: mismo gym. Cliente: solo su propio perfil 
 |--------|------|------|-------------|
 | GET | `/api/memberships/gym/:gym_id` | Admin/Trainer | Lista de planes del gym |
 | POST | `/api/memberships` | Admin | Crear membresía. Body: `name`, `duration_days` |
-| POST | `/api/memberships/assign` | Admin | Asignar a cliente. Body: `client_id`, `membership_id` |
-| GET | `/api/memberships/client/:client_id` | JWT | Membresías del cliente (días restantes) |
+| POST | `/api/memberships/assign` | Admin | Asignar a cliente. Body: `client_id`, `membership_id`, `start_date?` (por defecto hoy; como máximo, el día en que vence el plan vigente) |
+| GET | `/api/memberships/client/:client_id` | Propio cliente o staff de su gym | Membresías del cliente (días restantes) |
 | PUT | `/api/memberships/:id` | Admin | Actualizar. Body: `name`, `duration_days` |
-| DELETE | `/api/memberships/:id` | Admin | Eliminar membresía |
+| DELETE | `/api/memberships/:id` | Admin | Eliminar membresía. 409 si algún cliente la tiene o la tuvo |
 
 ---
 
@@ -319,22 +349,46 @@ Los usuarios de gym y los usuarios independientes pueden gestionar rutinas. Un u
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| GET | `/api/routines/gym/:gym_id` | Admin/Trainer + gym | Rutinas del gym |
+| GET | `/api/routines/gym/:gym_id` | Admin/Trainer + gym | Rutinas del gym, con `assigned_count` (clientes que la tienen asignada) |
 | GET | `/api/routines/my` | JWT | Mis rutinas (asignadas a mí o creadas por mí) |
-| GET | `/api/routines/exercises` | JWT | Ejercicios disponibles para el usuario (del gym + propios) |
-| POST | `/api/routines` | JWT | Crear rutina. Body: `name`, `description?`, `trainer_id?`, `exercises?` (array `{ exercise_id, sets?, reps?, suggested_weight? }`) |
-| GET | `/api/routines/:routine_id/exercises` | JWT | Ejercicios de una rutina (con acceso válido) |
+| GET | `/api/routines/exercises` | JWT | Igual que `GET /api/exercises` (globales, propios y del gym) |
+| POST | `/api/routines` | JWT | Crear rutina. Body: `name`, `description?`, `trainer_id?`, `exercises?` (array `{ exercise_id, sets?, reps?, suggested_weight? }`). Solo el staff puede indicar en `trainer_id` a otra persona, que debe ser staff de su gym. La rutina y sus ejercicios se guardan en una sola transacción |
+| GET | `/api/routines/:routine_id/exercises` | JWT | Ejercicios de una rutina (con acceso válido), con el último progreso propio |
 | POST | `/api/routines/assign` | Admin/Trainer + gym | Asignar rutina a cliente. Body: `client_id`, `routine_id` |
 | DELETE | `/api/routines/unassign` | Admin/Trainer | Desasignar rutina de cliente. Body: `client_id`, `routine_id` |
 | GET | `/api/routines/client/:client_id` | JWT + gym | Rutinas asignadas a un cliente |
-| POST | `/api/routines/:routine_id/exercises` | JWT | Añadir ejercicio a rutina. Body: `exercise_id`, `sets?`, `reps?`, `suggested_weight?` |
-| DELETE | `/api/routines/:routine_id/exercises/:exercise_id` | JWT | Quitar ejercicio de rutina (`:exercise_id` = ID en `routine_exercises`) |
-| DELETE | `/api/routines/:routine_id` | JWT | Eliminar rutina (admin/trainer del gym o usuario independiente dueño) |
+| POST | `/api/routines/:routine_id/exercises` | Staff del gym o creador | Añadir ejercicio a rutina. Body: `exercise_id`, `sets?`, `reps?`, `suggested_weight?` |
+| DELETE | `/api/routines/:routine_id/exercises/:exercise_id` | Staff del gym o creador | Quitar ejercicio de rutina (`:exercise_id` = ID en `routine_exercises`) |
+| PUT | `/api/routines/:routine_id` | Staff del gym o creador | Cambiar nombre y descripción. Body: `name`, `description?` (texto; si falta, queda vacía) |
+| DELETE | `/api/routines/:routine_id` | Staff del gym o creador | Eliminar rutina. El staff la elimina con sus asignaciones; para su creador responde 409 si está asignada a un cliente |
 
 **Permisos de acceso a rutinas:**
 
 - Rutinas de gym: solo usuarios del mismo gym.
 - Rutinas independientes (`gym_id = null`): solo el usuario que las creó (`trainer_id === user.id`) o clientes que las tienen asignadas.
+
+**Ejercicios no visibles:** `POST /api/routines` y `POST /api/routines/:routine_id/exercises` responden 404 `{ "message": "Ejercicio no encontrado" }`, sin guardar nada, si algún `exercise_id` no existe o el usuario no puede verlo (ver [Exercises](#exercises----apiexercises)). Los errores 400 y los de la rutina (404/403) se informan antes.
+
+**Ejercicios de la rutina — `GET /api/routines/:routine_id/exercises`:** salen en el orden en que se agregaron (`sort_order`). Una base creada antes de esa columna necesita `sql/migration_routine_exercise_order.sql`; sin ella, este endpoint responde 500. Cada fila incluye `last_progress_id`, `last_weight`, `last_reps` y `last_recorded_at`, tomados del registro más reciente del propio cliente en ese ejercicio. Son `null` si no hay registros o el usuario no tiene perfil de cliente (staff). `last_weight` llega como texto (columna `NUMERIC`), igual que `weight` en el historial de progreso.
+
+```json
+[
+  {
+    "id": "...",
+    "routine_id": "...",
+    "exercise_id": "...",
+    "sets": 4,
+    "reps": 10,
+    "suggested_weight": "40",
+    "exercise_name": "Sentadilla",
+    "muscle_group": "Piernas",
+    "exercise_description": "...",
+    "last_weight": "42.5",
+    "last_reps": 8,
+    "last_recorded_at": "2026-12-30T15:04:05.000Z"
+  }
+]
+```
 
 ---
 
@@ -344,7 +398,7 @@ Los usuarios de gym y los usuarios independientes pueden gestionar rutinas. Un u
 |--------|------|------|-------------|
 | POST | `/api/attendance/check-in` | Admin/Trainer | Registrar entrada. Body: `client_id` |
 | GET | `/api/attendance/my` | JWT | Mi historial de asistencia |
-| GET | `/api/attendance/:gym_id?day=YYYY-MM-DD&week=YYYY-Wnn` | Admin/Trainer | Historial del gym. Sin query: últimos 30 días |
+| GET | `/api/attendance/:gym_id?from=&to=` | Admin/Trainer | Historial del gym entre dos momentos ISO (`to` no incluido). También admite `day=YYYY-MM-DD` o `week=YYYY-Wnn`. Sin query: últimos 30 días |
 
 ---
 
@@ -353,11 +407,11 @@ Los usuarios de gym y los usuarios independientes pueden gestionar rutinas. Un u
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
 | GET | `/api/lockers/my` | JWT + gym | Mi casillero asignado |
-| GET | `/api/lockers/:gym_id` | Admin | Lista de casilleros del gym |
+| GET | `/api/lockers/:gym_id` | Admin | Lista de casilleros del gym, con `client_name` si está ocupado |
 | POST | `/api/lockers` | Admin | Crear casillero. Body: `locker_number` |
-| POST | `/api/lockers/assign` | Admin | Asignar. Body: `client_id`, `locker_id` |
+| POST | `/api/lockers/assign` | Admin | Asignar. Body: `client_id`, `locker_id`, `start_date?` (hoy o antes) |
 | POST | `/api/lockers/release` | Admin | Liberar. Body: `client_id`, `locker_id` |
-| DELETE | `/api/lockers/:id` | Admin | Eliminar (solo si no está ocupado) |
+| DELETE | `/api/lockers/:id` | Admin | Eliminar. 409 si está ocupado o ya se ha usado |
 
 ---
 
@@ -365,8 +419,20 @@ Los usuarios de gym y los usuarios independientes pueden gestionar rutinas. Un u
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| POST | `/api/progress` | JWT | Registrar progreso. Body: `client_id`, `exercise_id`, `weight?`, `reps?`. Cliente solo su propio `client_id` |
-| GET | `/api/progress/client/:client_id?exercise_id=uuid` | JWT | Progreso de un cliente (query opcional `exercise_id`) |
+| POST | `/api/progress` | JWT | Registrar progreso. Un registro por ejercicio. Body: `client_id`, `exercise_id`, `weight?`, `reps?`. Cliente solo su propio `client_id`. Devuelve 201 con el registro |
+| GET | `/api/progress/client/:client_id?exercise_id=uuid` | Propio cliente o staff de su gym | Progreso de un cliente (query opcional `exercise_id`) |
+| PUT | `/api/progress/:id` | Propio cliente o staff de su gym | Corregir un registro. Body: `weight?`, `reps?`; el campo que no se envía (o llega `null`) se conserva. Devuelve 200 con el registro |
+| DELETE | `/api/progress/:id` | Propio cliente o staff de su gym | Borrar un registro. Devuelve 200 `{ "message": "Registro eliminado" }` |
+
+**Validación (POST y PUT):** se requiere al menos uno de `weight` (número finito >= 0) o `reps` (entero >= 0). Deben enviarse como números JSON, no como texto. Si no, 400 con `message`.
+
+**Errores:** `POST` responde 404 `Ejercicio no encontrado` si el ejercicio no existe o el usuario no puede verlo. `PUT` y `DELETE` responden 404 `Registro no encontrado` si no existe y 403 si es de otro cliente.
+
+**Registro — ejemplo:** `weight` es texto en las respuestas (columna `NUMERIC`).
+
+```json
+{ "id": "...", "client_id": "...", "exercise_id": "...", "weight": "42.5", "reps": 8, "created_at": "..." }
+```
 
 ---
 
@@ -374,7 +440,7 @@ Los usuarios de gym y los usuarios independientes pueden gestionar rutinas. Un u
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| GET | `/api/posts/gym/:gym_id` | JWT + mismo gym | Posts del gym |
+| GET | `/api/posts/gym/:gym_id` | JWT + mismo gym | Posts del gym, con `author_role` |
 | GET | `/api/posts/detail/:id` | JWT | Un post por ID |
 | POST | `/api/posts` | Admin/Trainer | Crear. Body: `title`, `content?`, `image?` |
 | PUT | `/api/posts/:id` | Admin/Trainer | Actualizar. Body: `title`, `content`, `image` |
@@ -424,7 +490,7 @@ Solo admin (gym_id del token).
 | GET | `/api/trainers` | Admin | Lista de trainers del gym |
 | POST | `/api/trainers` | Admin | Registrar. Body: `name`, `email`, `password` |
 | PUT | `/api/trainers/:id` | Admin | Actualizar. Body: `name`, `email` |
-| DELETE | `/api/trainers/:id` | Admin | Eliminar trainer |
+| DELETE | `/api/trainers/:id` | Admin | Eliminar trainer. 409 si creó rutinas o noticias |
 
 ---
 
@@ -438,9 +504,11 @@ Authorization: Bearer <token>
 
 El token se obtiene con `POST /api/auth/login`. Contiene `id`, `role`, `gym_id`, `client_profile_id`. Expira en 7 días.
 
+Cada petición comprueba en la base que la cuenta y su gym siguen activos y que el rol, el gym y la contraseña no han cambiado. Si algo cambió, responde 401 y hay que iniciar sesión de nuevo.
+
 | Código | Motivo |
 |--------|--------|
-| 401 | Falta token o token inválido/expirado |
+| 401 | Falta token, token inválido/expirado o sesión que ya no es válida |
 | 403 | Rol insuficiente o recurso de otro gym |
 
 ---
@@ -465,17 +533,24 @@ const { data } = await api.post('/auth/register', body)
 | Ruta | Vista | Requisitos |
 |------|-------|------------|
 | `/login`, `/register` | Login, Register | Invitado (si ya hay sesión → dashboard o superadmin) |
-| `/dashboard` | Dashboard | Auth |
+| `/dashboard` | client/HomeView (cliente) o Dashboard (staff) | Auth |
 | `/clients` | ClientPage | Auth, gym, admin o trainer |
-| `/trainers` | TrainersView | Auth, gym, admin o trainer |
+| `/trainers` | TrainersView | Auth, gym, admin |
 | `/memberships` | MembershipsView | Auth, gym, admin |
-| `/routines` | RoutinesView | Auth |
-| `/attendance` | AttendanceView | Auth, gym |
-| `/lockers` | LockersView | Auth, gym |
-| `/progress` | ProgressView | Auth |
-| `/posts` | PostsView | Auth, gym |
+| `/routines` | client/RoutinesView o RoutinesView | Auth |
+| `/routines/:routine_id` | client/RoutineDetailView o RoutineDetailView | Auth |
+| `/exercises` | client/ExercisesView; con `?routine=<id>` agrega a esa rutina | Auth, cliente |
+| `/my-gym` | client/MyGymView | Auth, gym, cliente |
+| `/attendance` | AttendanceView | Auth, gym, staff (cliente → `/my-gym`) |
+| `/lockers` | LockersView | Auth, gym, admin (cliente → `/my-gym`) |
+| `/progress` | client/ProgressView o ProgressView | Auth |
+| `/progress/:exercise_id` | client/ExerciseProgressView | Auth, cliente |
+| `/posts` | PostsView | Auth, gym, staff (cliente → `/my-gym`) |
 | `/qr` | QrView | Auth, gym, admin |
-| `/superadmin` | SuperAdminView | Auth, superadmin |
+| `/superadmin` | superadmin/OverviewView | Auth, superadmin |
+| `/superadmin/gyms` | superadmin/GymsView; `?new=1` crea y `?edit=<id>` edita | Auth, superadmin |
+| `/superadmin/users` | superadmin/UsersView | Auth, superadmin |
+| `/superadmin/superadmins` | superadmin/SuperadminsView | Auth, superadmin |
 
 **Lógica del router (`routes.js`):**
 

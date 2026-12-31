@@ -1,6 +1,9 @@
 import sql from "../config/db.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import { assertEmailIsFree } from "../utils/accountCreation.js";
+import { deleteAccount } from "../utils/accountDeletion.js";
+import { sendError } from "../utils/requestError.js";
 
 // ─── Register público ───────────────────────────────────────────
 // Caso 1: Cliente independiente (sin gym en el body)
@@ -16,7 +19,7 @@ export const register = async (req, res) => {
     }
 
     // Validar email duplicado
-    const existing = await sql`SELECT id FROM users WHERE email = ${email}`;
+    const existing = await sql`SELECT id FROM users WHERE LOWER(email) = LOWER(${email})`;
     if (existing.length > 0) {
       return res.status(409).json({ message: "El email ya está registrado" });
     }
@@ -46,7 +49,7 @@ export const register = async (req, res) => {
 
     // Caso 2: gym (string UUID) → registro desde QR, cliente de un gym existente
     if (typeof gym === "string") {
-      const gymExists = await sql`SELECT id FROM gyms WHERE id = ${gym}`;
+      const gymExists = await sql`SELECT id FROM gyms WHERE id = ${gym} AND is_active`;
       if (gymExists.length === 0) {
         return res.status(400).json({ message: "Gym no encontrado" });
       }
@@ -72,7 +75,7 @@ export const getGymPublicInfo = async (req, res) => {
   try {
     const { gym_id } = req.params;
     const gym = await sql`
-      SELECT id, name FROM gyms WHERE id = ${gym_id}
+      SELECT id, name FROM gyms WHERE id = ${gym_id} AND is_active
     `;
     if (gym.length === 0) {
       return res.status(404).json({ message: "Gym no encontrado" });
@@ -111,7 +114,7 @@ export const registerUser = async (req, res) => {
         .json({ message: "Rol inválido. Solo se permite trainer o client" });
     }
 
-    const existing = await sql`SELECT id FROM users WHERE email = ${email}`;
+    const existing = await sql`SELECT id FROM users WHERE LOWER(email) = LOWER(${email})`;
     if (existing.length > 0) {
       return res.status(409).json({ message: "El email ya está registrado" });
     }
@@ -151,11 +154,13 @@ export const login = async (req, res) => {
     }
 
     const result = await sql`
-      SELECT u.*, g.name as gym_name, cp.id as client_profile_id
+      SELECT u.*, g.name as gym_name, g.is_active as gym_is_active, cp.id as client_profile_id
       FROM users u
       LEFT JOIN gyms g ON u.gym_id = g.id
       LEFT JOIN clients_profile cp ON cp.user_id = u.id
-      WHERE u.email = ${email}
+      WHERE LOWER(u.email) = LOWER(${email})
+      ORDER BY u.email = ${email} DESC
+      LIMIT 1
     `;
 
     if (result.length === 0) {
@@ -167,6 +172,13 @@ export const login = async (req, res) => {
     const validPassword = await bcrypt.compare(password, user.password);
     if (!validPassword) {
       return res.status(401).json({ message: "Contraseña incorrecta" });
+    }
+
+    if (!user.is_active) {
+      return res.status(403).json({ message: "Tu cuenta está desactivada. Habla con el administrador" });
+    }
+    if (user.role !== "superadmin" && user.gym_id && !user.gym_is_active) {
+      return res.status(403).json({ message: "Tu gimnasio está desactivado. Habla con su administrador" });
     }
 
     const token = jwt.sign(
@@ -201,6 +213,9 @@ export const login = async (req, res) => {
 export const updateGym = async (req, res) => {
   try {
     const { id_gym } = req.params;
+    if (req.user.gym_id == null || req.user.gym_id !== id_gym) {
+      return res.status(403).json({ message: "Acceso denegado" });
+    }
     const { name_gym, address, phone } = req.body;
 
     const result = await sql`
@@ -223,6 +238,9 @@ export const updateGym = async (req, res) => {
 export const deleteGym = async (req, res) => {
   try {
     const { id_gym } = req.params;
+    if (req.user.gym_id == null || req.user.gym_id !== id_gym) {
+      return res.status(403).json({ message: "Acceso denegado" });
+    }
 
     const result =
       await sql`DELETE FROM gyms WHERE id = ${id_gym} RETURNING id`;
@@ -242,11 +260,12 @@ export const updateUser = async (req, res) => {
   try {
     const { id_user } = req.params;
     const { name, email } = req.body;
+    await assertEmailIsFree(sql, email, id_user);
 
     const result = await sql`
       UPDATE users
       SET name = ${name}, email = ${email}
-      WHERE id = ${id_user}
+      WHERE id = ${id_user} AND gym_id = ${req.user.gym_id}
       RETURNING id, name, email, role
     `;
 
@@ -256,7 +275,7 @@ export const updateUser = async (req, res) => {
 
     res.json(result[0]);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    sendError(res, err);
   }
 };
 
@@ -264,15 +283,12 @@ export const deleteUser = async (req, res) => {
   try {
     const { id_user } = req.params;
 
-    const result =
-      await sql`DELETE FROM users WHERE id = ${id_user} RETURNING id`;
-
-    if (result.length === 0) {
-      return res.status(404).json({ message: "Usuario no encontrado" });
-    }
-
+    await deleteAccount(
+      (tx) => tx`SELECT id FROM users WHERE id = ${id_user} AND gym_id = ${req.user.gym_id} FOR UPDATE`,
+      { notFound: "Usuario no encontrado", inUse: "No se puede eliminar: tiene progreso, asistencia, rutinas o noticias" },
+    );
     res.json({ message: "Usuario eliminado correctamente" });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    sendError(res, err);
   }
 };

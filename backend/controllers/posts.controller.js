@@ -8,7 +8,7 @@ export const getPostsByGym = async (req, res) => {
       return res.status(403).json({ message: "Acceso denegado" });
     }
     const result = await sql`
-      SELECT p.*, u.name as author_name
+      SELECT p.*, u.name as author_name, u.role as author_role
       FROM posts p
       LEFT JOIN users u ON p.author_id = u.id
       WHERE p.gym_id = ${gym_id}

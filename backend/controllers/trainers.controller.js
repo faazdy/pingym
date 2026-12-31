@@ -1,5 +1,8 @@
 import sql from "../config/db.js";
 import bcrypt from "bcrypt";
+import { assertEmailIsFree } from "../utils/accountCreation.js";
+import { deleteAccount } from "../utils/accountDeletion.js";
+import { sendError } from "../utils/requestError.js";
 
 // Listar trainers del gym
 export const getTrainers = async (req, res) => {
@@ -27,7 +30,7 @@ export const registerTrainer = async (req, res) => {
       return res.status(400).json({ message: "Nombre, email y contraseña son requeridos" });
     }
 
-    const existing = await sql`SELECT id FROM users WHERE email = ${email}`;
+    const existing = await sql`SELECT id FROM users WHERE LOWER(email) = LOWER(${email})`;
     if (existing.length > 0) {
       return res.status(409).json({ message: "El email ya está registrado" });
     }
@@ -52,6 +55,7 @@ export const updateTrainer = async (req, res) => {
     const { id } = req.params;
     const { name, email } = req.body;
     const gym_id = req.user.gym_id;
+    await assertEmailIsFree(sql, email, id);
 
     const result = await sql`
       UPDATE users
@@ -66,7 +70,7 @@ export const updateTrainer = async (req, res) => {
 
     res.json(result[0]);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    sendError(res, err);
   }
 };
 
@@ -76,18 +80,12 @@ export const deleteTrainer = async (req, res) => {
     const { id } = req.params;
     const gym_id = req.user.gym_id;
 
-    const result = await sql`
-      DELETE FROM users
-      WHERE id = ${id} AND gym_id = ${gym_id} AND role = 'trainer'
-      RETURNING id
-    `;
-
-    if (result.length === 0) {
-      return res.status(404).json({ message: "Trainer no encontrado" });
-    }
-
+    await deleteAccount(
+      (tx) => tx`SELECT id FROM users WHERE id = ${id} AND gym_id = ${gym_id} AND role = 'trainer' FOR UPDATE`,
+      { notFound: "Trainer no encontrado", inUse: "No se puede eliminar: tiene rutinas o noticias creadas" },
+    );
     res.json({ message: "Trainer eliminado correctamente" });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    sendError(res, err);
   }
 };

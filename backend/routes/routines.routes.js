@@ -8,11 +8,12 @@ import {
   getClientRoutines,
   addExerciseToRoutine,
   removeExerciseFromRoutine,
+  updateRoutine,
   deleteRoutine,
   unassignRoutineFromClient
 } from "../controllers/routines.controller.js";
 import { verifyToken, isAdminOrTrainer, requireGym, requireGymOrOwnClient } from "../middleware/auth.middleware.js";
-import { getExercises } from "../controllers/routines.controller.js";
+import { getExercises } from "../controllers/exercises.controller.js";
 
 const router = Router();
 
@@ -25,7 +26,8 @@ router.get("/client/:client_id", verifyToken, requireGym, requireGymOrOwnClient(
 router.get("/exercises", verifyToken, getExercises);
 router.post("/:routine_id/exercises", verifyToken, addExerciseToRoutine);
 router.delete("/:routine_id/exercises/:exercise_id", verifyToken, removeExerciseFromRoutine);
-router.delete("/:routine_id", verifyToken, deleteRoutine);
 router.delete("/unassign", verifyToken, isAdminOrTrainer, unassignRoutineFromClient);
+router.put("/:routine_id", verifyToken, updateRoutine);
+router.delete("/:routine_id", verifyToken, deleteRoutine);
 
 export default router;

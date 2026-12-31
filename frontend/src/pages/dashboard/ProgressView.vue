@@ -1,201 +1,86 @@
-<template>
-  <div class="app">
-    <AppSidebar />
-    <main class="main">
-      <div class="page page--narrow">
-
-        <div class="page__header">
-          <div>
-            <span class="page__tag">Entrenamiento</span>
-            <h1 class="page__title">{{ auth.isClient && !auth.isAdmin ? 'Mi progreso' : 'Progreso' }}</h1>
-          </div>
-          <button class="btn primary" @click="openProgressModal">+ Registrar progreso</button>
-        </div>
-
-        <div class="toolbar" v-if="auth.isAdmin || auth.isTrainer">
-          <div class="field" style="max-width: 280px;">
-            <label class="field__label">Cliente</label>
-            <select class="field__input" v-model="selectedClientId" @change="fetchProgress">
-              <option value="">Selecciona un cliente</option>
-              <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
-          </div>
-          <span class="section__count">{{ progress.length }} registros</span>
-        </div>
-        <div v-else class="toolbar">
-          <span class="section__count">{{ progress.length }} registros</span>
-        </div>
-
-        <div class="table-wrap">
-          <table class="table">
-            <thead>
-              <tr>
-                <th>Ejercicio</th>
-                <th>Grupo muscular</th>
-                <th>Peso (kg)</th>
-                <th>Reps</th>
-                <th>Fecha</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-if="progressLoading">
-                <td colspan="5" class="table__empty">Cargando...</td>
-              </tr>
-              <tr v-else-if="!selectedClientId && (auth.isAdmin || auth.isTrainer)">
-                <td colspan="5" class="table__empty">Selecciona un cliente para ver su progreso</td>
-              </tr>
-              <tr v-else-if="progress.length === 0">
-                <td colspan="5" class="table__empty">Sin registros de progreso</td>
-              </tr>
-              <tr v-for="p in progress" :key="p.id" class="table__row">
-                <td class="table__name">{{ p.exercise_name }}</td>
-                <td class="table__sub">{{ p.muscle_group || "—" }}</td>
-                <td class="table__sub">{{ p.weight ?? "—" }}</td>
-                <td class="table__sub">{{ p.reps ?? "—" }}</td>
-                <td class="table__sub">{{ formatDate(p.created_at) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
-          <div class="modal">
-            <div class="modal__header">
-              <h2 class="modal__title">Registrar progreso</h2>
-              <button class="modal__close" @click="closeModal">✕</button>
-            </div>
-            <form class="modal__form" @submit.prevent="handleSubmit">
-              <div class="field" v-if="auth.isAdmin || auth.isTrainer">
-                <label class="field__label">Cliente</label>
-                <select class="field__input" v-model="form.client_id" required>
-                  <option value="">Selecciona un cliente</option>
-                  <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
-                </select>
-              </div>
-              <div class="field">
-                <label class="field__label">Ejercicio</label>
-                <select class="field__input" v-model="form.exercise_id" required>
-                  <option value="">Selecciona un ejercicio</option>
-                  <option v-for="e in exercises" :key="e.id" :value="e.id">{{ e.name }} ({{ e.muscle_group || "—" }})</option>
-                </select>
-              </div>
-              <div class="fields-row">
-                <div class="field">
-                  <label class="field__label">Peso (kg)</label>
-                  <input class="field__input" v-model.number="form.weight" type="number" step="0.5" min="0" placeholder="0" />
-                </div>
-                <div class="field">
-                  <label class="field__label">Repeticiones</label>
-                  <input class="field__input" v-model.number="form.reps" type="number" min="0" placeholder="0" />
-                </div>
-              </div>
-              <p v-if="formError" class="form__error">{{ formError }}</p>
-              <div class="modal__footer">
-                <button type="button" class="btn secundary" @click="closeModal">Cancelar</button>
-                <button type="submit" class="btn primary">Guardar</button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-      </div>
-    </main>
-  </div>
-</template>
-
 <script setup>
-import { ref, onMounted } from "vue";
-import AppSidebar from "../../components/Nav.vue";
-import { useAuthStore } from "../../stores/auth.store";
+import { computed, onMounted, ref } from "vue";
 import api from "../../services/api";
+import { useAuthStore } from "../../stores/auth.store";
+import { useDialog } from "../../composables/useDialog";
+import { useLoader } from "../../composables/useLoader";
+import { useToast } from "../../composables/useToast";
+import { pluralize } from "../../utils/format";
+import AppIcon from "../../components/shared/AppIcon.vue";
+import LoadState from "../../components/shared/LoadState.vue";
+import PersonLabel from "../../components/shared/PersonLabel.vue";
+import SectionHeader from "../../components/shared/SectionHeader.vue";
+import ClientProgress from "../../components/staff/ClientProgress.vue";
+import ProgressFormDialog from "../../components/staff/ProgressFormDialog.vue";
+import StaffLayout from "../../components/staff/StaffLayout.vue";
 
 const auth = useAuthStore();
-const progress = ref([]);
+const { showToast } = useToast();
+const { dialog, openDialog, closeDialog } = useDialog();
 const clients = ref([]);
 const exercises = ref([]);
-const progressLoading = ref(false);
-const selectedClientId = ref("");
-const showModal = ref(false);
-const formError = ref("");
-const form = ref({ client_id: "", exercise_id: "", weight: null, reps: null });
+const selectedId = ref(null);
+const version = ref(0); // cambia al registrar, para volver a cargar el detalle
 
-function formatDate(d) {
-  if (!d) return "—";
-  return new Date(d).toLocaleDateString("es-ES", { dateStyle: "short" });
-}
-
-async function fetchProgress() {
-  if (!selectedClientId.value) {
-    progress.value = [];
-    return;
-  }
-  progressLoading.value = true;
-  try {
-    const { data } = await api.get(`/progress/client/${selectedClientId.value}`);
-    progress.value = data;
-  } catch (err) { console.error(err); }
-  finally { progressLoading.value = false; }
-}
-
-async function fetchClients() {
-  try {
-    const { data } = await api.get(`/clients/${auth.user?.gym_id}`);
-    clients.value = data;
-  } catch (err) { console.error(err); }
-}
-
-async function fetchExercises() {
-  try {
-    const { data } = await api.get("/exercises");
-    exercises.value = data;
-  } catch (err) { console.error(err); }
-}
-
-async function handleSubmit() {
-  formError.value = "";
-  if (form.value.weight == null && form.value.reps == null) {
-    formError.value = "Indica al menos peso o repeticiones";
-    return;
-  }
-  try {
-    await api.post("/progress", {
-      client_id: form.value.client_id,
-      exercise_id: form.value.exercise_id,
-      weight: form.value.weight ?? null,
-      reps: form.value.reps ?? null,
-    });
-    closeModal();
-    fetchProgress();
-    if (selectedClientId.value === form.value.client_id) fetchProgress();
-  } catch (err) {
-    formError.value = err.response?.data?.message || "Error al guardar";
-  }
-}
-
-function openProgressModal() {
-  if (auth.isClient && auth.user?.client_profile_id) {
-    form.value.client_id = auth.user.client_profile_id;
-  }
-  showModal.value = true;
-}
-
-function closeModal() {
-  showModal.value = false;
-  form.value = { client_id: "", exercise_id: "", weight: null, reps: null };
-  formError.value = "";
-}
-
-onMounted(() => {
-  if (auth.isAdmin || auth.isTrainer) {
-    fetchClients();
-  } else if (auth.user?.client_profile_id) {
-    selectedClientId.value = auth.user.client_profile_id;
-    fetchProgress();
-  }
-  fetchExercises();
+const { loading, error, load, retry } = useLoader(async () => {
+  const [clientList, exerciseList] = await Promise.all([api.get(`/clients/${auth.user.gym_id}`), api.get("/exercises")]);
+  clients.value = clientList.data.sort((one, other) => other.progress_count - one.progress_count || one.name.localeCompare(other.name));
+  exercises.value = exerciseList.data;
+  selectedId.value ??= clients.value[0]?.id ?? null;
 });
+onMounted(load);
+
+const selected = computed(() => clients.value.find((client) => client.id === selectedId.value));
+
+const onSaved = (clientId) => {
+  closeDialog();
+  showToast("Progreso registrado");
+  selectedId.value = clientId;
+  version.value++;
+  load();
+};
 </script>
 
+<template>
+  <StaffLayout>
+    <div class="ui-page">
+      <SectionHeader title="Progreso" subtitle="Elige un cliente para ver cómo va.">
+        <button type="button" class="ui-btn ui-btn--small" :disabled="!clients.length" @click="openDialog('record')"><AppIcon name="plus" :size="18" :stroke-width="2.2" />Registrar progreso</button>
+      </SectionHeader>
+
+      <LoadState :loading="loading" :error="error" @retry="retry">
+        <div v-if="selected" class="layout">
+          <div class="ui-field only-mobile">
+            <label for="progress-client">Cliente</label>
+            <select id="progress-client" v-model="selectedId" class="ui-input">
+              <option v-for="client in clients" :key="client.id" :value="client.id">{{ client.name }} · {{ pluralize(client.progress_count, "registro", "registros") }}</option>
+            </select>
+          </div>
+          <div class="people only-desktop" role="group" aria-label="Clientes">
+            <button v-for="client in clients" :key="client.id" type="button" class="people__item" :aria-pressed="client.id === selectedId" @click="selectedId = client.id">
+              <PersonLabel :name="client.name" :subtitle="client.progress_count ? pluralize(client.progress_count, 'registro', 'registros') : 'Sin registros'" />
+            </button>
+          </div>
+          <ClientProgress :key="`${selectedId}-${version}`" :client="selected" class="detail" @record="openDialog('record')" />
+        </div>
+        <p v-else class="ui-card ui-sub">Aún no hay clientes en el gimnasio.</p>
+      </LoadState>
+    </div>
+
+    <ProgressFormDialog v-if="dialog === 'record'" :clients="clients" :exercises="exercises" :initial-client-id="selectedId" @saved="onSaved" @close="closeDialog" />
+  </StaffLayout>
+</template>
+
 <style scoped>
-.page { max-width: 860px; }
+.layout { display: flex; flex-direction: column; gap: 20px; }
+.layout .ui-input { background: var(--color-surface); }
+.people { display: flex; flex-direction: column; gap: 2px; max-height: 70dvh; padding: 8px; border-radius: 16px; background: var(--color-surface); overflow-y: auto; }
+.people__item { flex: none; min-height: 56px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--color-text); font-family: var(--font-sans); cursor: pointer; }
+.people__item:hover { background: var(--color-bg); }
+.people__item[aria-pressed="true"] { background: var(--color-text); color: #fff; }
+.people__item[aria-pressed="true"] :deep(.person__avatar) { background: var(--color-secondary); color: #111; }
+.people__item[aria-pressed="true"] :deep(.ui-hint) { color: var(--color-dark-sub); }
+@media (min-width: 900px) {
+  .layout { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr); align-items: start; }
+}
 </style>

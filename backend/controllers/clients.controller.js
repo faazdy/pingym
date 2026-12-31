@@ -1,4 +1,9 @@
 import sql from "../config/db.js";
+import { isStaffOfGym } from "../utils/access.js";
+import { parseAccount } from "../utils/account.js";
+import { assertEmailIsFree } from "../utils/accountCreation.js";
+import { deleteAccount } from "../utils/accountDeletion.js";
+import { sendError } from "../utils/requestError.js";
 
 // Obtener todos los clientes de un gym (admin o trainer del mismo gym)
 export const getClients = async (req, res) => {
@@ -13,14 +18,28 @@ export const getClients = async (req, res) => {
         cp.*,
         u.name,
         u.email,
-        cm.status AS membership_status,
-        cm.end_date AS membership_end_date,
-        GREATEST(0, (cm.end_date - CURRENT_DATE)) AS days_remaining
+        current.status AS membership_status,
+        current.end_date AS membership_end_date,
+        current.name AS membership_name,
+        current.duration_days AS membership_duration_days,
+        current.end_date - CURRENT_DATE AS days_remaining,
+        (
+          SELECT l.locker_number FROM client_lockers cl
+          JOIN lockers l ON l.id = cl.locker_id
+          WHERE cl.client_id = cp.id AND cl.end_date IS NULL
+          LIMIT 1
+        ) AS locker_number,
+        (SELECT COUNT(*)::int FROM exercise_progress WHERE client_id = cp.id) AS progress_count
       FROM clients_profile cp
       JOIN users u ON cp.user_id = u.id
-      LEFT JOIN client_memberships cm 
-        ON cm.client_id = cp.id 
-        AND cm.status = 'active'
+      LEFT JOIN LATERAL (
+        SELECT cm.status, cm.end_date, m.name, m.duration_days
+        FROM client_memberships cm
+        JOIN memberships m ON m.id = cm.membership_id
+        WHERE cm.client_id = cp.id AND cm.status = 'active' AND cm.end_date >= CURRENT_DATE
+        ORDER BY cm.end_date DESC
+        LIMIT 1
+      ) current ON TRUE
       WHERE cp.gym_id = ${gym_id}
       ORDER BY cp.created_at DESC
     `;
@@ -48,7 +67,7 @@ export const getClientById = async (req, res) => {
       return res.status(404).json({ message: "Cliente no encontrado" });
     }
     const row = result[0];
-    if (["admin", "trainer"].includes(req.user.role) && row.gym_id !== req.user.gym_id) {
+    if (req.user.role !== "client" && !isStaffOfGym(req.user, row.gym_id)) {
       return res.status(403).json({ message: "Acceso denegado" });
     }
     res.json(row);
@@ -57,27 +76,41 @@ export const getClientById = async (req, res) => {
   }
 };
 
-// Actualizar perfil de cliente
+// Actualizar perfil de cliente y, si se envían, el nombre y el correo de su cuenta
 export const updateClient = async (req, res) => {
   try {
     const { id_client } = req.params;
-    const { phone, address, eps, emergency_contact } = req.body;
+    const { phone, address, eps, emergency_contact, name, email } = req.body;
+    const account = name === undefined && email === undefined ? {} : parseAccount({ name, email });
+    if (account.error) {
+      return res.status(400).json({ message: account.error });
+    }
 
-    const result = await sql`
-      UPDATE clients_profile
-      SET phone = ${phone}, address = ${address}, 
-          eps = ${eps}, emergency_contact = ${emergency_contact}
-      WHERE id = ${id_client}
-      RETURNING *
-    `;
+    const updated = await sql.begin(async (tx) => {
+      const [profile] = await tx`
+        UPDATE clients_profile
+        SET phone = ${phone}, address = ${address},
+            eps = ${eps}, emergency_contact = ${emergency_contact}
+        WHERE id = ${id_client} AND gym_id = ${req.user.gym_id}
+        RETURNING *
+      `;
+      if (profile && account.name) {
+        await assertEmailIsFree(tx, account.email, profile.user_id);
+        await tx`
+          UPDATE users SET name = ${account.name}, email = ${account.email}
+          WHERE id = ${profile.user_id}
+        `;
+      }
+      return profile && { ...profile, ...account };
+    });
 
-    if (result.length === 0) {
+    if (!updated) {
       return res.status(404).json({ message: "Cliente no encontrado" });
     }
 
-    res.json(result[0]);
+    res.json(updated);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendError(res, error);
   }
 };
 
@@ -86,16 +119,16 @@ export const deleteClient = async (req, res) => {
   try {
     const { id_user } = req.params;
 
-    const result = await sql`
-      DELETE FROM users WHERE id = ${id_user} RETURNING id
-    `;
-
-    if (result.length === 0) {
-      return res.status(404).json({ message: "Cliente no encontrado" });
-    }
-
+    await deleteAccount(
+      (tx) => tx`
+        SELECT id FROM users
+        WHERE id = ${id_user} AND gym_id = ${req.user.gym_id} AND role = 'client'
+        FOR UPDATE
+      `,
+      { notFound: "Cliente no encontrado", inUse: "No se puede eliminar: tiene progreso, asistencia o rutinas registradas" },
+    );
     res.json({ message: "Cliente eliminado correctamente" });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendError(res, error);
   }
 };
