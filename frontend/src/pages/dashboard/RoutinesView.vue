@@ -200,6 +200,7 @@
 import { ref, computed, onMounted } from "vue";
 import AppSidebar from "../../components/Nav.vue";
 import { useAuthStore } from "../../stores/auth.store";
+import { getApiMessage } from "../../utils/apiError";
 import { pluralize } from "../../utils/format";
 import api from "../../services/api";
 
@@ -297,7 +298,6 @@ async function handleAssign() {
       routine_id: assignForm.value.routine_id
     });
     closeAssignModal();
-    fetchRoutines();
   } catch (err) {
     assignError.value = err.response?.data?.message || "Error al asignar";
   }
@@ -344,15 +344,20 @@ async function handleAddExercise() {
 }
 
 async function handleDeleteRoutine(r) {
-  const count = r.assigned_count;
-  const warning = count > 0
-    ? `\n\nEstá asignada a ${pluralize(count, "cliente", "clientes")} y ${count === 1 ? "dejará" : "dejarán"} de verla. Su progreso se conserva.`
-    : "";
-  if (!confirm(`¿Eliminar la rutina "${r.name}"?${warning}`)) return;
   try {
+    // Se vuelve a consultar porque otra persona pudo asignarla después de cargar la lista
+    const { data } = await api.get(`/routines/gym/${auth.user?.gym_id}`);
+    const count = data.find((routine) => routine.id === r.id)?.assigned_count ?? 0;
+    const warning = count > 0
+      ? `\n\nEstá asignada a ${pluralize(count, "cliente", "clientes")} y ${count === 1 ? "dejará" : "dejarán"} de verla. Su progreso se conserva.`
+      : "";
+    if (!confirm(`¿Eliminar la rutina "${r.name}"?${warning}`)) return;
+
     await api.delete(`/routines/${r.id}`);
-    fetchRoutines();
-  } catch (err) { console.error(err); }
+  } catch (err) {
+    alert(getApiMessage(err, "No se eliminó la rutina. Inténtalo de nuevo."));
+  }
+  fetchRoutines();
 }
 
 async function handleRemoveExercise(routineId, exerciseRowId) {
