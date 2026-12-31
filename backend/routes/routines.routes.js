@@ -8,6 +8,7 @@ import {
   getClientRoutines,
   addExerciseToRoutine,
   removeExerciseFromRoutine,
+  updateRoutine,
   deleteRoutine,
   unassignRoutineFromClient
 } from "../controllers/routines.controller.js";
@@ -26,6 +27,7 @@ router.get("/exercises", verifyToken, getExercises);
 router.post("/:routine_id/exercises", verifyToken, addExerciseToRoutine);
 router.delete("/:routine_id/exercises/:exercise_id", verifyToken, removeExerciseFromRoutine);
 router.delete("/unassign", verifyToken, isAdminOrTrainer, unassignRoutineFromClient);
+router.put("/:routine_id", verifyToken, updateRoutine);
 router.delete("/:routine_id", verifyToken, deleteRoutine);
 
 export default router;

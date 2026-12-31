@@ -342,7 +342,8 @@ Los usuarios de gym y los usuarios independientes pueden gestionar rutinas. Un u
 | GET | `/api/routines/client/:client_id` | JWT + gym | Rutinas asignadas a un cliente |
 | POST | `/api/routines/:routine_id/exercises` | Staff del gym o creador | Añadir ejercicio a rutina. Body: `exercise_id`, `sets?`, `reps?`, `suggested_weight?` |
 | DELETE | `/api/routines/:routine_id/exercises/:exercise_id` | Staff del gym o creador | Quitar ejercicio de rutina (`:exercise_id` = ID en `routine_exercises`) |
-| DELETE | `/api/routines/:routine_id` | JWT | Eliminar rutina (admin/trainer del gym o usuario independiente dueño) |
+| PUT | `/api/routines/:routine_id` | Staff del gym o creador | Cambiar nombre y descripción. Body: `name`, `description?` (si falta, queda vacía) |
+| DELETE | `/api/routines/:routine_id` | Staff del gym o creador | Eliminar rutina. Responde 409 si está asignada a un cliente |
 
 **Permisos de acceso a rutinas:**
 
@@ -351,7 +352,7 @@ Los usuarios de gym y los usuarios independientes pueden gestionar rutinas. Un u
 
 **Ejercicios no visibles:** `POST /api/routines` y `POST /api/routines/:routine_id/exercises` responden 404 `{ "message": "Ejercicio no encontrado" }`, sin guardar nada, si algún `exercise_id` no existe o el usuario no puede verlo (ver [Exercises](#exercises----apiexercises)). Los errores 400 y los de la rutina (404/403) se informan antes.
 
-**Último progreso — `GET /api/routines/:routine_id/exercises`:** cada fila incluye `last_weight`, `last_reps` y `last_recorded_at`, tomados del registro más reciente del propio cliente en ese ejercicio. Son `null` si no hay registros o el usuario no tiene perfil de cliente (staff). `last_weight` llega como texto (columna `NUMERIC`), igual que `weight` en el historial de progreso.
+**Último progreso — `GET /api/routines/:routine_id/exercises`:** cada fila incluye `last_progress_id`, `last_weight`, `last_reps` y `last_recorded_at`, tomados del registro más reciente del propio cliente en ese ejercicio. Son `null` si no hay registros o el usuario no tiene perfil de cliente (staff). `last_weight` llega como texto (columna `NUMERIC`), igual que `weight` en el historial de progreso.
 
 ```json
 [

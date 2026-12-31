@@ -182,6 +182,75 @@ describe("S11: add and remove routine exercises", () => {
   }
 });
 
+describe("S23: the creator deletes the routine", () => {
+  test("a gym client deletes the own routine", async () => {
+    const response = await request("DELETE", `/api/routines/${ids.routineOfClientA}`, users.clientA);
+
+    assert.equal(response.status, 200);
+    assert.equal((await rows("routines", { id: ids.routineOfClientA })).length, 0);
+  });
+
+  for (const [name, user, routine] of [
+    ["a client with an assigned routine", users.clientA, ids.routineA],
+    ["a client of another gym", users.clientB, ids.routineOfClientA],
+    ["another independent user", users.soloTwo, ids.routineSolo],
+  ]) {
+    test(`is denied for ${name}`, async () => {
+      await assertDenied(["DELETE", `/api/routines/${routine}`, user], 403, DENIED);
+    });
+  }
+
+  test("an assigned routine is not deleted", async () => {
+    await assertDenied(
+      ["DELETE", `/api/routines/${ids.routineA}`, users.adminA],
+      409,
+      "La rutina está asignada a un cliente. Quita la asignación antes de eliminarla",
+    );
+  });
+});
+
+describe("S24: update routine", () => {
+  const update = (user, routine, body = { name: "Renamed", description: "New" }) =>
+    ["PUT", `/api/routines/${routine}`, user, body];
+
+  for (const [name, user, routine] of [
+    ["a gym client on the own routine", users.clientA, ids.routineOfClientA],
+    ["an independent user on the own routine", users.soloOne, ids.routineSolo],
+    ["a trainer of the gym", users.trainerA, ids.routineA],
+  ]) {
+    test(`is allowed for ${name}`, async () => {
+      const [before] = await rows("routines", { id: routine });
+      const response = await request(...update(user, routine));
+
+      assert.equal(response.status, 200);
+      assert.equal(response.body.name, "Renamed");
+      const [saved] = await rows("routines", { id: routine });
+      assert.deepEqual(saved, { ...before, name: "Renamed", description: "New" });
+    });
+  }
+
+  for (const [name, user, routine] of [
+    ["a client with an assigned routine", users.clientA, ids.routineA],
+    ["staff of another gym", users.adminB, ids.routineA],
+    ["staff without gym on an independent routine", users.adminNoGym, ids.routineSolo],
+    ["another independent user", users.soloTwo, ids.routineSolo],
+  ]) {
+    test(`is denied for ${name}`, async () => {
+      await assertDenied(update(user, routine), 403, DENIED);
+    });
+  }
+
+  for (const name of [undefined, "", "   ", 5]) {
+    test(`rejects the name ${JSON.stringify(name)}`, async () => {
+      await assertDenied(update(users.clientA, ids.routineOfClientA, { name }), 400, "Nombre de rutina es requerido");
+    });
+  }
+
+  test("responds 404 for an unknown routine", async () => {
+    await assertDenied(update(users.adminA, ids.gymA), 404, "Rutina no encontrada");
+  });
+});
+
 describe("S12: delete routine still works", () => {
   // Rutinas sin asignaciones: borrar una rutina asignada pertenece a S18
   const allowed = [

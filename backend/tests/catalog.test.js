@@ -198,7 +198,7 @@ describe("S20: last progress in routine exercises", () => {
     `;
 
     assert.deepEqual(
-      body.map(({ last_weight, last_reps, last_recorded_at, ...fields }) => fields),
+      body.map(({ last_progress_id, last_weight, last_reps, last_recorded_at, ...fields }) => fields),
       [...stored],
     );
     const added = body.find((row) => row.exercise_id === extra.ownSoloOne);
