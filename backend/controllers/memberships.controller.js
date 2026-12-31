@@ -1,5 +1,23 @@
 import sql from "../config/db.js";
 import { getClientAccessError, isStaffOfGym } from "../utils/access.js";
+import { addDays, isCalendarDate, latestToday, today } from "../utils/dates.js";
+import { isStillReferenced } from "../utils/dbErrors.js";
+
+// Mensaje de error de la fecha de inicio, o null si es válida
+const getStartDateError = async (clientId, startDate, durationDays) => {
+  if (!isCalendarDate(startDate)) return "La fecha de inicio no es válida";
+  if (addDays(startDate, durationDays) < today()) {
+    return "Con esa fecha de inicio la membresía ya estaría vencida";
+  }
+  if (startDate <= latestToday()) return null;
+
+  const [current] = await sql`
+    SELECT 1 FROM client_memberships
+    WHERE client_id = ${clientId} AND status = 'active' AND end_date >= ${startDate}
+    LIMIT 1
+  `;
+  return current ? null : "La membresía debe empezar hoy, antes, o cuando termine la actual";
+};
 
 // Listar membresías de un gym (solo admin)
 export const getMembershipsByGym = async (req, res) => {
@@ -38,10 +56,10 @@ export const createMembership = async (req, res) => {
   }
 };
 
-// Asignar membresía a cliente
+// Asignar membresía a cliente, desde hoy o desde start_date (YYYY-MM-DD)
 export const assignMembershipToClient = async (req, res) => {
   try {
-    const { client_id, membership_id } = req.body;
+    const { client_id, membership_id, start_date = today() } = req.body;
     if (!client_id || !membership_id) {
       return res.status(400).json({ message: "client_id y membership_id son requeridos" });
     }
@@ -63,22 +81,25 @@ export const assignMembershipToClient = async (req, res) => {
       return res.status(403).json({ message: "Acceso denegado" });
     }
 
-    const start_date = new Date();
-    const end_date = new Date(start_date);
-    end_date.setDate(end_date.getDate() + membership[0].duration_days);
+    const startDateError = await getStartDateError(client_id, start_date, membership[0].duration_days);
+    if (startDateError) {
+      return res.status(400).json({ message: startDateError });
+    }
 
-    await sql`
-      UPDATE client_memberships 
-      SET status = 'expired'
-      WHERE client_id = ${client_id} AND status = 'active'
-    `;
-
-    const result = await sql`
-      INSERT INTO client_memberships (client_id, membership_id, start_date, end_date, status)
-      VALUES (${client_id}, ${membership_id}, ${start_date.toISOString().slice(0, 10)}, ${end_date.toISOString().slice(0, 10)}, 'active')
-      RETURNING *
-    `;
-    res.status(201).json(result[0]);
+    const created = await sql.begin(async (tx) => {
+      await tx`
+        UPDATE client_memberships
+        SET status = 'expired'
+        WHERE client_id = ${client_id} AND status = 'active'
+      `;
+      const [row] = await tx`
+        INSERT INTO client_memberships (client_id, membership_id, start_date, end_date, status)
+        VALUES (${client_id}, ${membership_id}, ${start_date}, ${addDays(start_date, membership[0].duration_days)}, 'active')
+        RETURNING *
+      `;
+      return row;
+    });
+    res.status(201).json(created);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -155,6 +176,9 @@ export const deleteMembership = async (req, res) => {
 
     res.json({ message: "Membresía eliminada correctamente" });
   } catch (error) {
+    if (isStillReferenced(error)) {
+      return res.status(409).json({ message: "No se puede eliminar: hay clientes que tienen o tuvieron este plan" });
+    }
     res.status(500).json({ error: error.message });
   }
 };

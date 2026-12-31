@@ -1,5 +1,7 @@
 import sql from "../config/db.js";
 import { isStaffOfGym } from "../utils/access.js";
+import { isCalendarDate, latestToday, today } from "../utils/dates.js";
+import { isStillReferenced } from "../utils/dbErrors.js";
 
 // Mi locker asignado (cliente de gym)
 export const getMyLocker = async (req, res) => {
@@ -30,9 +32,12 @@ export const getLockersByGym = async (req, res) => {
     }
     const result = await sql`
       SELECT l.*,
-             cl.client_id, cl.start_date as assigned_at, cl.end_date
+             cl.client_id, cl.start_date as assigned_at, cl.end_date,
+             u.name as client_name
       FROM lockers l
       LEFT JOIN client_lockers cl ON l.id = cl.locker_id AND cl.end_date IS NULL
+      LEFT JOIN clients_profile cp ON cp.id = cl.client_id
+      LEFT JOIN users u ON u.id = cp.user_id
       WHERE l.gym_id = ${gym_id}
       ORDER BY l.locker_number
     `;
@@ -42,12 +47,15 @@ export const getLockersByGym = async (req, res) => {
   }
 };
 
-// Asignar casillero a cliente
+// Asignar casillero a cliente, desde hoy o desde start_date (YYYY-MM-DD)
 export const assignLocker = async (req, res) => {
   try {
-    const { client_id, locker_id } = req.body;
+    const { client_id, locker_id, start_date = today() } = req.body;
     if (!client_id || !locker_id) {
       return res.status(400).json({ message: "client_id y locker_id son requeridos" });
+    }
+    if (!isCalendarDate(start_date) || start_date > latestToday()) {
+      return res.status(400).json({ message: "La fecha debe ser hoy o un día anterior" });
     }
 
     const locker = await sql`
@@ -72,8 +80,6 @@ export const assignLocker = async (req, res) => {
     if (client[0].gym_id !== locker[0].gym_id) {
       return res.status(400).json({ message: "Cliente y casillero no pertenecen al mismo gym" });
     }
-
-    const start_date = new Date().toISOString().slice(0, 10);
 
     await sql`
       INSERT INTO client_lockers (client_id, locker_id, start_date)
@@ -179,6 +185,9 @@ export const deleteLocker = async (req, res) => {
     await sql`DELETE FROM lockers WHERE id = ${id}`;
     res.json({ message: "Casillero eliminado" });
   } catch (error) {
+    if (isStillReferenced(error)) {
+      return res.status(409).json({ message: "No se puede eliminar: el casillero ya se ha usado" });
+    }
     res.status(500).json({ error: error.message });
   }
 };

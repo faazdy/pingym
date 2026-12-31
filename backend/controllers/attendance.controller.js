@@ -26,7 +26,6 @@ export const checkIn = async (req, res) => {
     `;
     res.status(201).json(result[0]);
   } catch (error) {
-    console.log("ERROR DETALLADO:", error);
     res.status(500).json({ error: error.message });
   }
 };
@@ -52,14 +51,31 @@ export const getMyAttendance = async (req, res) => {
   }
 };
 
-// Historial de asistencia: por día o por semana (admin/trainer)
+// Historial de asistencia: entre dos momentos, por día o por semana (admin/trainer)
 export const getAttendanceHistory = async (req, res) => {
   try {
     const { gym_id } = req.params;
     if (req.user.gym_id !== gym_id) {
       return res.status(403).json({ message: "Acceso denegado" });
     }
-    const { day, week } = req.query;
+    const { from, to, day, week } = req.query;
+
+    // El día del gimnasio no coincide con el día UTC: el cliente envía dónde empieza y termina
+    if (from && to) {
+      const [start, end] = [new Date(from), new Date(to)];
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+        return res.status(400).json({ message: "from y to deben ser fechas válidas" });
+      }
+      const result = await sql`
+        SELECT a.*, u.name as client_name, u.email
+        FROM attendance a
+        JOIN clients_profile cp ON a.client_id = cp.id
+        JOIN users u ON cp.user_id = u.id
+        WHERE a.gym_id = ${gym_id} AND a.check_in >= ${start} AND a.check_in < ${end}
+        ORDER BY a.check_in DESC
+      `;
+      return res.json(result);
+    }
 
     if (day) {
       const result = await sql`

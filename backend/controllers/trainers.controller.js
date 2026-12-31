@@ -1,5 +1,6 @@
 import sql from "../config/db.js";
 import bcrypt from "bcrypt";
+import { isDuplicate, isStillReferenced } from "../utils/dbErrors.js";
 
 // Listar trainers del gym
 export const getTrainers = async (req, res) => {
@@ -66,6 +67,9 @@ export const updateTrainer = async (req, res) => {
 
     res.json(result[0]);
   } catch (err) {
+    if (isDuplicate(err)) {
+      return res.status(409).json({ message: "El email ya está registrado" });
+    }
     res.status(500).json({ error: err.message });
   }
 };
@@ -88,6 +92,9 @@ export const deleteTrainer = async (req, res) => {
 
     res.json({ message: "Trainer eliminado correctamente" });
   } catch (err) {
+    if (isStillReferenced(err)) {
+      return res.status(409).json({ message: "No se puede eliminar: tiene rutinas o noticias creadas" });
+    }
     res.status(500).json({ error: err.message });
   }
 };
